@@ -34,8 +34,9 @@ jobs:
       - name: Run API tests
         run: npx playwright test tests/api
         env:
-         ENV: qa
-         CI: true
+        ENV: qa
+        BASE_URL: https://ef-storefront-web-qa.enviaflores.com
+        CI: true
 
       - name: Upload API Report
         if: always()
