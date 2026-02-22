@@ -1,0 +1,24 @@
+{
+  "name": "qa---enviaflores",
+  "version": "1.0.0",
+  "description": "Framework EnviaFlores",
+  "main": "index.js",
+  "scripts": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alvarogarciaEF/QA---EnviaFlores.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/alvarogarciaEF/QA---EnviaFlores/issues"
+  },
+  "homepage": "https://github.com/alvarogarciaEF/QA---EnviaFlores#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^25.3.0",
+    "dotenv": "^17.3.1"
+  }
+}

@@ -1,0 +1,92 @@
+const { expect } = require('@playwright/test');
+const { asyncWrapProviders } = require('node:async_hooks');
+
+export class HomePage {
+    constructor(page) {
+        this.page = page;
+
+        // Me falta determinar los mejores locators para mantenibilidad, estos son solo de prueba 🤓
+        this.stateInput = page.locator(
+            'xpath=(//*[normalize-space()="Estado *"]/following::input[@type="text"])[1]'
+        );
+
+        this.cityInput = page.locator(
+            'xpath=(//*[normalize-space()="Ciudad *"]/following::input[@type="text"])[1]'
+        );
+
+        this.optionDDState = page.locator(
+            '//div[contains(@class,"v-list-item-title") and text()="Nuevo León"]');
+
+        this.optionDDCity = page.locator(
+            '//div[contains(@class,"v-list-item-title") and text()="Monterrey"]');
+
+        this.viewGiftsButton = page.getByRole('button', { name: /Ver regalos/i });
+
+        // Botón del banner app
+        this.dismissAppBannerBtn = page.getByRole('button', { name: /Quizá después/i });
+    }
+
+    async goto() {
+        await this.page.goto('/');
+        await expect(this.page.getByText('¿A dónde quieres enviar?')).toBeVisible();
+        await this.dismissAppBannerIfPresent();
+    }
+
+    async dismissAppBannerIfPresent() {
+        // Si aparece, lo cerramos; si no, no pasa nada.
+        if (await this.dismissAppBannerBtn.first().isVisible().catch(() => false)) {
+            await this.dismissAppBannerBtn.first().click().catch(() => { });
+        }
+    }
+
+
+    async selectEstado(nombreEstado) {
+  await this.stateInput.first().click();
+
+  const overlay = this.page.locator('.v-overlay__content:visible');
+  await overlay.waitFor({ state: 'visible' });
+
+  const item = overlay
+    .locator('.v-list-item')
+    .filter({ hasText: nombreEstado })
+    .first();
+
+  await item.click();
+
+
+} 
+
+async selectCiudad(nombreCiudad) {
+  await expect(this.cityInput.first()).toBeEnabled({ timeout: 15000 });
+
+  await this.cityInput.first().click();
+
+const overlay = this.page.locator('.v-overlay__content:visible').last();
+
+await overlay
+  .locator('.v-list-item-title')
+  .filter({ hasText: nombreCiudad })
+  .first()
+  .click();
+}
+
+
+async selectLocation(state, city) {
+        await this.dismissAppBannerIfPresent();
+
+        await this.selectEstado(state);
+        await this.selectCiudad(city);
+        
+    
+    }
+
+  async clickViewGifts() {
+    await this.page.getByRole('button', { name: 'Ver regalos' }).click();
+  }
+
+
+
+  
+}
+
+module.exports = { HomePage };
