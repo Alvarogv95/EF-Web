@@ -2,8 +2,9 @@ import dotenv from 'dotenv';
 import { defineConfig, devices } from '@playwright/test';
 const env = process.env.ENV || 'qa';
 dotenv.config({
-  path: `.env.${env}`
-});
+  path: `.env.${env}`});
+console.log('ENV:', process.env.ENV);
+console.log('BASE_URL:', process.env.BASE_URL);
 
 console.log(`\nRunning environment: ${env}`);
 console.log(`Base URL: ${process.env.BASE_URL}\n`);
