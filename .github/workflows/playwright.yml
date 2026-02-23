@@ -72,6 +72,10 @@ jobs:
 
       - run: npm ci
       - run: npx playwright install --with-deps
+      - name: Debug connectivity
+        run: |
+         echo "Testing connectivity..."
+         curl -I https://ef-storefront-web-qa.enviaflores.com || true
 
       - name: Run Smoke Tests
         run: npx playwright test --grep @smoke
