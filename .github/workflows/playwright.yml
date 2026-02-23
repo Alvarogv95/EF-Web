@@ -61,7 +61,7 @@ jobs:
     name: Smoke UI Tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: api
+    
 
     steps:
       - uses: actions/checkout@v4
