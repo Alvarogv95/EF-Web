@@ -18,8 +18,12 @@ export class HomePage {
 
     async goto() {
         await this.page.goto('/', { waitUntil: 'domcontentloaded' });
-        await expect(this.page.getByText('¿A dónde quieres enviar?')).toBeVisible();
         await this.dismissAppBannerIfPresent();
+        //await expect(this.page.getByText('¿A dónde quieres enviar?')).toBeVisible();
+        await this.stateInput.first().waitFor({ state: 'visible' });
+        await expect(this.stateInput.first()).toBeEnabled();
+        await this.stateInput.first().click();
+        
     }
 
     async dismissAppBannerIfPresent() {
