@@ -5,21 +5,11 @@ export class HomePage {
     constructor(page) {
         this.page = page;
 
-        // Me falta determinar los mejores locators para mantenibilidad, estos son solo de prueba 🤓
-        this.stateInput = page.locator(
-            'xpath=(//*[normalize-space()="Estado *"]/following::input[@type="text"])[1]'
-        );
-
-        this.cityInput = page.locator(
-            'xpath=(//*[normalize-space()="Ciudad *"]/following::input[@type="text"])[1]'
-        );
-
-        this.optionDDState = page.locator(
-            '//div[contains(@class,"v-list-item-title") and text()="Nuevo León"]');
-
-        this.optionDDCity = page.locator(
-            '//div[contains(@class,"v-list-item-title") and text()="Monterrey"]');
-
+        // Me falta determinar los mejores locators para mantenibilidad, estos son solo de prueba 
+        this.stateInput = page.locator('xpath=(//*[normalize-space()="Estado *"]/following::input[@type="text"])[1]');
+        this.cityInput = page.locator('xpath=(//*[normalize-space()="Ciudad *"]/following::input[@type="text"])[1]');
+        this.optionDDState = page.locator('//div[contains(@class,"v-list-item-title") and text()="Nuevo León"]');
+        this.optionDDCity = page.locator('//div[contains(@class,"v-list-item-title") and text()="Monterrey"]');
         this.viewGiftsButton = page.getByRole('button', { name: /Ver regalos/i });
 
         // Botón del banner app
@@ -27,7 +17,7 @@ export class HomePage {
     }
 
     async goto() {
-        await this.page.goto('/');
+        await this.page.goto('/', { waitUntil: 'domcontentloaded' });
         await expect(this.page.getByText('¿A dónde quieres enviar?')).toBeVisible();
         await this.dismissAppBannerIfPresent();
     }
