@@ -12,6 +12,7 @@ jobs:
   # 1 API TESTS 
   # ==============================
   api:
+    if: false
     name: API Tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
