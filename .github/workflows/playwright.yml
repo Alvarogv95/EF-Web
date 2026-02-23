@@ -74,8 +74,10 @@ jobs:
       - run: npx playwright install --with-deps
 
       - name: Run Smoke Tests
-        run: ENV=qa npx playwright test --grep @smoke
+        run: npx playwright test --grep @smoke
         env:
+          ENV: qa
+          BASE_URL: https://ef-storefront-web-qa.enviaflores.com
           CI: true
 
       - name: Upload Smoke Report
