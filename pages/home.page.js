@@ -21,7 +21,8 @@ export class HomePage {
         await this.dismissAppBannerIfPresent();
         //await expect(this.page.getByText('¿A dónde quieres enviar?')).toBeVisible();
         await this.stateInput.first().waitFor({ state: 'visible' });
-        await expect(this.stateInput.first()).toBeEnabled();
+        await this.page.waitForLoadState('networkidle');
+        await expect(this.stateInput.first()).toBeEnabled({ timeout: 15000 });
         await this.stateInput.first().click();
         
     }
