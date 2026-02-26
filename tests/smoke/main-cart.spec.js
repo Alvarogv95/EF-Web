@@ -4,7 +4,7 @@ const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { addFirstProductToCart } = require('../../helpers/catalog.helpers');
 
 
-test('should display main cart with product, delivery info and order summary', async ({ page }) => {
+test('@smoke should display main cart with product, delivery info and order summary', async ({ page }) => {
     const mainCart = new MainCart(page);
     const secondaryCart = new SecondaryCart(page);
 
@@ -25,7 +25,7 @@ test('should display main cart with product, delivery info and order summary', a
 
 })
 
-test('product name and total is consistent between secondary and main cart', async ({ page }) => {
+test('@smoke product name and total is consistent between secondary and main cart', async ({ page }) => {
     const mainCart = new MainCart(page);
     const secondaryCart = new SecondaryCart(page);
 

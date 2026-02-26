@@ -6,7 +6,7 @@ const { addFirstProductToCart, addSecondProductToCart } = require('../../helpers
 
 
 // UI validation
-test('should render secondary cart UI correctly', async ({ page }) => {
+test('@smoke should render secondary cart UI correctly', async ({ page }) => {
     const secondaryCart = new SecondaryCart(page);
 
     await page.goto('https://ef-storefront-web-qa.enviaflores.com/florerias-nuevo-leon/monterrey')
@@ -20,7 +20,7 @@ test('should render secondary cart UI correctly', async ({ page }) => {
     console.log('Secondary cart UI is rendered correctly with all expected elements visible.\n')
 })
 
-test('should display the secondary cart with correct information after adding a product', async ({ page }) => {
+test('@smoke should display the secondary cart with correct information after adding a product', async ({ page }) => {
     const secondaryCart = new SecondaryCart(page);
 
     await page.goto('https://ef-storefront-web-qa.enviaflores.com/florerias-nuevo-leon/monterrey')
