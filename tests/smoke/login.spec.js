@@ -13,3 +13,4 @@ test('@smoke Login cta local', async ({ page }) => {
   await expect(page.getByText('Cerrar sesión')).toBeVisible();
 
 });
+
