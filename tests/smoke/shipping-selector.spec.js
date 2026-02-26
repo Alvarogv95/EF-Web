@@ -10,6 +10,4 @@ test('@smoke User can select state and city', async ({ page }, testInfo) => {
   await home.clickViewGifts();
   await expect(page).toHaveURL(/florerias|nuevo-leon|monterrey/);
   
-
-
 });

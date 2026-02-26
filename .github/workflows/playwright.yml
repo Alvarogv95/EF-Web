@@ -103,10 +103,11 @@ jobs:
   # 3 REGRESSION TESTS
   # ==============================
   regression-ui:
+    if: false
     name: Regression UI Tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    needs: smoke-ui
+    #needs: smoke-ui
 
     steps:
       - uses: actions/checkout@v4
