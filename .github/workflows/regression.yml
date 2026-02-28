@@ -1,0 +1,74 @@
+name: Regression UI (On-Demand + Nightly)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente
+        required: true
+        type: choice
+        options: [qa, dev, prod]
+        default: qa
+      browser:
+        description: Browser
+        required: true
+        type: choice
+        options: [chromium, firefox, webkit]
+        default: chromium
+      base_url:
+        description: Base URL (opcional)
+        required: false
+        type: string
+
+  schedule:
+    # Cron en UTC. Ejemplo: 05:00 UTC = 23:00 Monterrey (UTC-6) en horario estándar.
+    - cron: "0 8 * * *"
+
+concurrency:
+  group: regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression-ui:
+    # Nightly corre en main (branch default), manual puede correr donde sea
+    if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
+    name: Regression UI Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+
+      - name: Run Regression Tests (folder)
+        env:
+          CI: true
+          ENV: ${{ inputs.environment || 'qa' }}
+          BASE_URL: ${{ inputs.base_url }}
+        run: npx playwright test tests/regression --project=${{ inputs.browser || 'chromium' }}
+
+      - name: Upload Playwright Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-regression-${{ inputs.environment || 'qa' }}-${{ inputs.browser || 'chromium' }}
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-regression-${{ inputs.environment || 'qa' }}-${{ inputs.browser || 'chromium' }}
+          path: test-results/
+          retention-days: 14

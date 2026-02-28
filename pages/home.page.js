@@ -14,6 +14,11 @@ export class HomePage {
 
         // Botón del banner app
         this.dismissAppBannerBtn = page.getByRole('button', { name: /Quizá después/i });
+        //Modal de activar las notificaciones 
+        this.modalActivarNotificaciones = page.getByText('Activa las notificaciones', { exact: false });
+        this.dismissNotificationsBtn = page.getByRole('button', { name: 'Quizá después' });
+
+        
     }
 
     async goto() {
@@ -34,35 +39,39 @@ export class HomePage {
         }
     }
 
+    async dismissNotificationsIfPresent() {
+       // Si aparece, lo cerramos; si no, no pasa nada.
+        if (await this.notificationsModalTitle.count() > 0) {
+        await this.dismissNotificationsBtn.first().click();
+  }
+}
+
 
     async selectEstado(nombreEstado) {
-  await this.stateInput.first().click();
+        await this.stateInput.first().click();
 
-  const overlay = this.page.locator('.v-overlay__content:visible');
-  await overlay.waitFor({ state: 'visible' });
+        const overlay = this.page.locator('.v-overlay__content:visible');
+        await overlay.waitFor({ state: 'visible' });
 
-  const item = overlay
-    .locator('.v-list-item')
-    .filter({ hasText: nombreEstado })
-    .first();
+        const item = overlay
+            .locator('.v-list-item')
+            .filter({ hasText: nombreEstado })
+            .first();
 
-  await item.click();
+        await item.click();
 
 
 } 
 
-async selectCiudad(nombreCiudad) {
-  await expect(this.cityInput.first()).toBeEnabled({ timeout: 15000 });
-
-  await this.cityInput.first().click();
-
-const overlay = this.page.locator('.v-overlay__content:visible').last();
-
-await overlay
-  .locator('.v-list-item-title')
-  .filter({ hasText: nombreCiudad })
-  .first()
-  .click();
+    async selectCiudad(nombreCiudad) {
+    await expect(this.cityInput.first()).toBeEnabled({ timeout: 15000 });
+    await this.cityInput.first().click();
+    const overlay = this.page.locator('.v-overlay__content:visible').last();
+    await overlay
+    .locator('.v-list-item-title')
+    .filter({ hasText: nombreCiudad })
+    .first()
+    .click();
 }
 
 
