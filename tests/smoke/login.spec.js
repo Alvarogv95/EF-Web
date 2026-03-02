@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 
-//POM en construccion jijia  
+//POM en construccion jijia 
 test('@smoke Login cta local', async ({ page }) => {
   await page.goto('/'); 
   await page.getByRole('button', { name: /abrir el menú/i }).click();
@@ -17,4 +17,3 @@ test('@smoke Login cta local', async ({ page }) => {
   await expect(page.getByText('Cerrar sesión')).toBeVisible();
 
 });
-

@@ -47,33 +47,58 @@ export class HomePage {
 }
 
 
-    async selectEstado(nombreEstado) {
-        await this.stateInput.first().click();
+async selectEstado(nombreEstado) {
+  await this.page.keyboard.press('Escape');
+  await expect(this.stateInput.first()).toBeEnabled({ timeout: 15000 });
+  await this.stateInput.first().click();
 
-        const overlay = this.page.locator('.v-overlay__content:visible');
-        await overlay.waitFor({ state: 'visible' });
+  const overlay = this.page.locator('.v-overlay__content:visible').last();
+  await expect(overlay).toBeVisible({ timeout: 15000 });
 
-        const item = overlay
-            .locator('.v-list-item')
-            .filter({ hasText: nombreEstado })
-            .first();
-
-        await item.click();
-
-
-} 
-
-    async selectCiudad(nombreCiudad) {
-    await expect(this.cityInput.first()).toBeEnabled({ timeout: 15000 });
-    await this.cityInput.first().click();
-    const overlay = this.page.locator('.v-overlay__content:visible').last();
-    await overlay
+  
+  const option = overlay
     .locator('.v-list-item-title')
-    .filter({ hasText: nombreCiudad })
-    .first()
-    .click();
+    .filter({ hasText: nombreEstado })
+    .first();
+
+  await expect(option).toBeVisible({ timeout: 15000 });
+  await option.scrollIntoViewIfNeeded();
+
+  try {
+    await option.click({ trial: true });
+    await option.click({ timeout: 15000 });
+  } catch (e) {
+    const box = await option.boundingBox();
+    if (!box) throw e;
+    await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
 }
 
+async selectCiudad(nombreCiudad) {
+  await expect(this.cityInput.first()).toBeEnabled({ timeout: 15000 });
+  await this.cityInput.first().click();
+
+  const overlay = this.page.locator('.v-overlay__content:visible').last();
+  await expect(overlay).toBeVisible({ timeout: 15000 });
+
+  const option = overlay
+    .locator('.v-list-item-title')
+    .filter({ hasText: nombreCiudad })
+    .first();
+
+  await expect(option).toBeVisible({ timeout: 15000 });
+  await option.scrollIntoViewIfNeeded();
+
+  try {
+    await option.click({ trial: true });
+    await option.click({ timeout: 15000 });
+  } catch (e) {
+    
+    const box = await option.boundingBox();
+    if (!box) throw e;
+    await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+}
 
 async selectLocation(state, city) {
         await this.dismissAppBannerIfPresent();
