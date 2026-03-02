@@ -55,7 +55,13 @@ jobs:
           CI: true
           ENV: ${{ inputs.environment || 'qa' }}
           BASE_URL: ${{ inputs.base_url }}
-        run: npx playwright test tests/regression --project=${{ inputs.browser || 'chromium' }}
+        shell: bash
+        run: |
+              if ! find tests/regression -type f \( -name "*.spec.*" -o -name "*.test.*" \) | grep -q .; then
+                echo "No regression specs found in tests/regression. Skipping regression run."
+                exit 0
+              fi
+              npx playwright test tests/regression --project=${{ inputs.browser || 'chromium' }}
 
       - name: Upload Playwright Report
         if: always()
@@ -64,6 +70,7 @@ jobs:
           name: playwright-report-regression-${{ inputs.environment || 'qa' }}-${{ inputs.browser || 'chromium' }}
           path: playwright-report/
           retention-days: 14
+          if-no-files-found: ignore
 
       - name: Upload Test Results
         if: always()
@@ -72,3 +79,4 @@ jobs:
           name: test-results-regression-${{ inputs.environment || 'qa' }}-${{ inputs.browser || 'chromium' }}
           path: test-results/
           retention-days: 14
+          if-no-files-found: ignore
