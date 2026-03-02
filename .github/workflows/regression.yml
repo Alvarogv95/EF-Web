@@ -51,17 +51,18 @@ jobs:
         run: npx playwright install --with-deps
 
       - name: Run Regression Tests (folder)
+        shell: bash
         env:
           CI: true
           ENV: ${{ inputs.environment || 'qa' }}
-          BASE_URL: ${{ inputs.base_url }}
-        shell: bash
+          BASE_URL: ${{ inputs.base_url || ((inputs.environment || 'qa') == 'qa' && vars.BASE_URL_QA || (inputs.environment || 'qa') == 'dev' && vars.BASE_URL_DEV || vars.BASE_URL_PROD) }}
         run: |
-              if ! find tests/regression -type f \( -name "*.spec.*" -o -name "*.test.*" \) | grep -q .; then
-                echo "No regression specs found in tests/regression. Skipping regression run."
-                exit 0
-              fi
-              npx playwright test tests/regression --project=${{ inputs.browser || 'chromium' }}
+          if ! find tests/regression -type f \( -name "*.spec.*" -o -name "*.test.*" \) | grep -q .; then
+            echo "No regression specs found in tests/regression. Skipping regression run."
+            exit 0
+          fi
+
+          npx playwright test tests/regression --project=${{ inputs.browser || 'chromium' }}
 
       - name: Upload Playwright Report
         if: always()
