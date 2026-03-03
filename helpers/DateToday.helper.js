@@ -14,18 +14,19 @@ async function SelectDate(page) {
         const option = dateOptions.nth(i);
         if(await option.isVisible() && await option.isEnabled()){
             const textOption = page.locator(".v-expansion-panels.v-theme--enviafloresTheme.v-expansion-panels--variant-accordion .body-1-regular").nth(i);
-            await expect(textOption).toBeVisible;
+            await expect(textOsption).toBeVisible;
             const text = await textOption.innerText();
               console.log('Selected day: ' + text);
             await option.click();
             break;
         }
     }
-    
+
     //confirm date
     const buttonConfirmar = page.locator(".v-col.v-col-12.pt-1 .v-btn__content")
     await expect(buttonConfirmar,"Button Confirm is not visible").toBeVisible({timeout: 5000})
     await expect(buttonConfirmar,"").toBeEnabled({timeout: 5000})
+    buttonConfirmar.click();
     console.log("The button confirm was clicked")
 }
 
