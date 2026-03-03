@@ -12,8 +12,11 @@ async function SelectDate(page) {
     const dateOptions = page.locator(".v-expansion-panel-title__overlay");
     for(let i=0; i<2; i++){
         const option = dateOptions.nth(i);
-        if(await option.isVisible() && await option.toBeVisible()){
-            console.log("Selected day");
+        if(await option.isVisible() && await option.toBeEnabled()){
+            const textOption = page.locator(".v-expansion-panels.v-theme--enviafloresTheme.v-expansion-panels--variant-accordion .body-1-regular").nth(i);
+            await expect(textOption).toBeVisible;
+            const text = await textOption.innerText();
+              console.log('Selected day: ' + text);
             await option.click();
             break;
         }
@@ -27,5 +30,5 @@ async function SelectDate(page) {
 }
 
 module.exports = {
-    addDateToday
+    SelectDate
 } // end module exports
