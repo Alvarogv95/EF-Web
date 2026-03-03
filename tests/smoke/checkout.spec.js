@@ -2,11 +2,14 @@ const { test, expect } = require('@playwright/test');
 const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { MainCart } = require('../../pages/main.cart');
 const { Checkout } = require('../../pages/checkout');
+const { LoginPage } = require('../../pages/login.page');
+
 const { addFirstProductToCart } = require('../../helpers/catalog.helpers');
 const { SelectDate } = require('../../helpers/DateToday.helper');
 
 test('@smoke should render checkout UI correctly', async ({ page }) => {
 
+    const loginPage = new LoginPage(page);
     const secondaryCart = new SecondaryCart(page);
     const mainCart = new MainCart(page);
     const checkout = new Checkout(page);
@@ -14,9 +17,27 @@ test('@smoke should render checkout UI correctly', async ({ page }) => {
     await page.goto('https://ef-storefront-web-qa.enviaflores.com/florerias-nuevo-leon/monterrey')
 
     await test.step('Add a product from catalog', async () => {
-        // Helpers
+        const locatorDeliveryDate = page.locator('.text-black-primary.body-2-regular.lg--body-1-regular').nth(1)
+        await expect(locatorDeliveryDate, 'The delivery date selector is not visible on the product catalog page').toBeVisible({ timeout: 5000 })
+        await locatorDeliveryDate.click()
+
+        // Helper
         await SelectDate(page)
+        console.log('Delivery date selected successfully.')
+
+        // Helper
         await addFirstProductToCart(page)
+
+        // locators catalog product
+        const locatorNameProductCatalog = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular').first()
+        const locatorPriceProductCatalog = page.locator('span .currency__integer').first()
+
+        // textContent catalog product
+        const textNameProductCatalog = (await locatorNameProductCatalog.textContent())?.trim()
+        console.log('Text name product catalog:', textNameProductCatalog)
+
+        const textPriceProductCatalog = (await locatorPriceProductCatalog.textContent())?.trim()
+        console.log('Price product catalog:', textPriceProductCatalog)
     })
 
     await test.step('validate secondary cart UI is rendered correctly', async () => {
@@ -36,6 +57,17 @@ test('@smoke should render checkout UI correctly', async ({ page }) => {
         await mainCart.validateOrderSummaryInfo()
         await mainCart.validateButtonProceedToCheckout()
         await mainCart.goToCheckout()
+
+
+        
+        if (await loginPage.isLoginModalVisible()) {
+            await loginPage.login(process.env.USER_EMAIL, process.env.USER_PASSWORD)
+        }
+        console.log('User logged in successfully and proceeded to checkout page.\n')
+
+
+        await expect(page, 'User was not redirected to the checkout page').toHaveURL(/checkout/)
+
         console.log('Main cart UI is rendered correctly with all expected elements visible.\n')
     })
 
@@ -46,7 +78,6 @@ test('@smoke should render checkout UI correctly', async ({ page }) => {
         await checkout.validateOrdersSummaryInfo()
         await checkout.validateYourProductsInfo()
         await checkout.validateVisibilityOfPhoneInput()
-
         console.log('Checkout UI is rendered correctly (steps, order summary, your products).\n')
     })
 

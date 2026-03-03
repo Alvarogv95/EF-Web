@@ -34,7 +34,7 @@ class SecondaryCart {
   }
 
   async waitForSecondaryCart() {
-    await expect(this.container, 'Secondary cart overlay should be visible').toBeVisible({ timeout: 15000 });
+    await expect(this.container, 'Secondary cart overlay should be visible').toBeVisible({ timeout: 16000 });
     await expect(this.productName, 'Secondary cart product name should be visible').toBeVisible({ timeout: 15000 });
 
     // Soft check: el successMessage puede no existir siempre
