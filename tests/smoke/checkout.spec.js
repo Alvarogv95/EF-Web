@@ -14,7 +14,11 @@ test('@smoke should render checkout UI correctly', async ({ page }) => {
     const mainCart = new MainCart(page);
     const checkout = new Checkout(page);
 
-    await page.goto('https://ef-storefront-web-qa.enviaflores.com/florerias-nuevo-leon/monterrey')
+    await test.step('Login', async () => {
+        await loginPage.login(process.env.USER_EMAIL, process.env.USER_PASSWORD)
+        console.log('\nUser logged in successfully and proceeded to checkout page.\n')
+
+    })
 
     await test.step('Add a product from catalog', async () => {
         const locatorDeliveryDate = page.locator('.text-black-primary.body-2-regular.lg--body-1-regular').nth(1)
@@ -58,13 +62,13 @@ test('@smoke should render checkout UI correctly', async ({ page }) => {
         await mainCart.validateButtonProceedToCheckout()
         await mainCart.goToCheckout()
 
+        /*const loginText = page.locator('.text-center.title-xs-semibold.text-black-primary')
 
-        
-        if (await loginPage.isLoginModalVisible()) {
+        if (await loginText.isVisible( { timeout: 5000}).catch(() => false)) {
             await loginPage.login(process.env.USER_EMAIL, process.env.USER_PASSWORD)
         }
-        console.log('User logged in successfully and proceeded to checkout page.\n')
-
+        console.log('\nUser logged in successfully and proceeded to checkout page.\n')
+|       */
 
         await expect(page, 'User was not redirected to the checkout page').toHaveURL(/checkout/)
 
