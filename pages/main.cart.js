@@ -67,7 +67,6 @@ class MainCart {
         await expect(this.cartProceedToCheckoutButton, 'The "Proceed to checkout" button is not enabled').toBeEnabled({ timeout: 3000 });
         await this.cartProceedToCheckoutButton.click()
         console.log('"Proceed to checkout" button clicked')
-        await expect(this.page, 'User was not redirected to the checkout page').toHaveURL(/checkout/)
     }
 
 

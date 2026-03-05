@@ -86,5 +86,6 @@ class Checkout {
         return (await this.total.textContent())?.trim();
     }
 
-
 } // end class 
+
+module.exports = { Checkout };

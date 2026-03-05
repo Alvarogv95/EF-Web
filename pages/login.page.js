@@ -1,3 +1,5 @@
+const { expect } = require('@playwright/test');
+
 export class LoginPage {
   constructor(page) {
     this.page = page;
@@ -10,9 +12,16 @@ export class LoginPage {
   }
 
   async login(email, password) {
-    await this.page.goto('/');
+    await this.page.goto('/', { waitUntil: 'networkidle'});
+
+    await expect(this.openMenuBtn, 'The button is not visible').toBeVisible({ timeout: 15000 });
+    await expect(this.openMenuBtn, 'The button is not enabled').toBeEnabled({ timeout: 15000 });
     await this.openMenuBtn.click();
+
+    await expect(this.loginLink, 'The button "Login" is not visible').toBeVisible({ timeout: 5000 })
+    await expect(this.loginLink, 'The button "Login" is not enabled').toBeEnabled({ timeout: 5000 })
     await this.loginLink.click();
+    
     await this.emailInput.fill(email);
     await this.passInput.fill(password);
     await this.submitBtn.click();
