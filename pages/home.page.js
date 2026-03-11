@@ -17,9 +17,9 @@ class HomePage {
 
     // Delivery date
     this.deliverDate = page.locator('.text-ellipsis.text-black-primary') // text content
-    this.today = page.getByText('Hoy|Today')
-    this.tomorrow = page.getByText('Mañana|Tomorrow')
-    this.anotherDay = page.getByText('Otro día|Another day')
+    this.today = page.getByText(/Hoy|Today/)
+    this.tomorrow = page.getByText(/Mañana|Tomorrow/)
+    this.anotherDay = page.getByText(/Otro día|Another day/)
 
   }
 
@@ -119,7 +119,7 @@ class HomePage {
     await expect(this.today, 'The option "Today" is not enabled').toBeEnabled({ timeout: 5000 })
     await this.today.click()
     this.selectedDate = await this.today.textContent()
-    console.log('Date selected in home', this.selectedDate)
+    console.log('Date selected in home "Today"', this.selectedDate)
   }
 
   async selectTomorrow(){
@@ -129,7 +129,7 @@ class HomePage {
     await expect(this.tomorrow, 'The option "Tomorrow" is not enabled').toBeEnabled({ timeout: 5000 })
     await this.tomorrow.click()
     this.selectedDate = await this.tomorrow.textContent()
-    console.log('Date selected in home', this.selectedDate)
+    console.log('Date selected in home "Tomorrow"', this.selectedDate)
   }
 
   async clickViewGifts() {
