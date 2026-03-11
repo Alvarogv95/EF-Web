@@ -14,6 +14,13 @@ class HomePage {
     // Modal notificaciones (si aparece)
     this.notificationsModal = page.getByText('Activa las notificaciones', { exact: false });
     this.notificationsDismissBtn = page.getByRole('button', { name: /Quizá después/i });
+
+    // Delivery date
+    this.deliverDate = page.locator('.text-ellipsis.text-black-primary') // text content
+    this.today = page.getByText('Hoy|Today')
+    this.tomorrow = page.getByText('Mañana|Tomorrow')
+    this.anotherDay = page.getByText('Otro día|Another day')
+
   }
 
   async goto() {
@@ -28,13 +35,13 @@ class HomePage {
   async dismissAppBannerIfPresent() {
     const btn = this.appBannerDismissBtn.first();
     if (await btn.isVisible().catch(() => false)) {
-      await btn.click().catch(() => {});
+      await btn.click().catch(() => { });
     }
   }
 
   async dismissNotificationsIfPresent() {
     if (await this.notificationsModal.isVisible().catch(() => false)) {
-      await this.notificationsDismissBtn.first().click().catch(() => {});
+      await this.notificationsDismissBtn.first().click().catch(() => { });
     }
   }
 
@@ -65,7 +72,7 @@ class HomePage {
     }
 
     // Opcional: esperar a que el overlay se cierre antes de seguir
-    await expect(overlay).toBeHidden({ timeout: 15000 }).catch(() => {});
+    await expect(overlay).toBeHidden({ timeout: 15000 }).catch(() => { });
   }
 
   async selectCiudad(nombreCiudad) {
@@ -94,7 +101,7 @@ class HomePage {
       await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     }
 
-    await expect(overlay).toBeHidden({ timeout: 15000 }).catch(() => {});
+    await expect(overlay).toBeHidden({ timeout: 15000 }).catch(() => { });
   }
 
   async selectLocation(state, city) {
@@ -103,6 +110,26 @@ class HomePage {
 
     await this.selectEstado(state);
     await this.selectCiudad(city);
+  }
+
+  async selectToday(){
+    await expect(this.deliverDate, 'The container "Delivery date" is not enabled').toBeEnabled({ timeout: 5000 })
+    await this.deliverDate.click()
+
+    await expect(this.today, 'The option "Today" is not enabled').toBeEnabled({ timeout: 5000 })
+    await this.today.click()
+    this.selectedDate = await this.today.textContent()
+    console.log('Date selected in home', this.selectedDate)
+  }
+
+  async selectTomorrow(){
+    await expect(this.deliverDate, 'The container "Delivery date" is not enabled').toBeEnabled({ timeout: 5000 })
+    await this.deliverDate.click()
+    
+    await expect(this.tomorrow, 'The option "Tomorrow" is not enabled').toBeEnabled({ timeout: 5000 })
+    await this.tomorrow.click()
+    this.selectedDate = await this.tomorrow.textContent()
+    console.log('Date selected in home', this.selectedDate)
   }
 
   async clickViewGifts() {
