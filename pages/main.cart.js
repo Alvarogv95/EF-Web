@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+const { expect } = require('@playwright/test');
 
 // Reutilizable para cualquier flujo
 // Encapsula TODA la lógica del carrito principal 
@@ -28,7 +28,7 @@ class MainCart {
         this.cartTotalAmount = page.locator('.body-1-semibold.d-flex.justify-space-between .currency__integer')
 
         // Locators buttons
-        this.cartProceedToCheckoutButton = page.locator('.v-btn.v-btn--block.v-theme--enviafloresTheme.bg-primary.v-btn--density-default.v-btn--rounded.v-btn--size-large.v-btn--variant-flat.text-none.body-1-regular')
+        this.cartProceedToCheckoutButton = page.getByRole('button', { name: /continuar con la compra/i })
 
     } // end constructor
 
@@ -59,14 +59,16 @@ class MainCart {
     }
 
     async validateButtonProceedToCheckout() {
-        await expect(this.cartProceedToCheckoutButton, 'The "Proceed to checkout" button is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.cartProceedToCheckoutButton, 'The "Proceed to checkout" button is not enabled').toBeEnabled({ timeout: 3000 });
+        await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not visible').toBeVisible({ timeout: 3000 });
+        await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });
     }
 
     async goToCheckout(){
-        await expect(this.cartProceedToCheckoutButton, 'The "Proceed to checkout" button is not enabled').toBeEnabled({ timeout: 3000 });
+        await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });
         await this.cartProceedToCheckoutButton.click()
-        console.log('"Proceed to checkout" button clicked')
+        console.log('"Continue with purchase" button clicked')
+        await this.page.waitForLoadState('networkidle').catch(() => {})
+        await expect(this.page, 'The cart CTA did not redirect the user to checkout').toHaveURL(/checkout/)
     }
 
 

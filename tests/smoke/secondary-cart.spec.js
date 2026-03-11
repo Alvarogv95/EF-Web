@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { MainCart } = require('../../pages/main.cart');
 const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { addFirstProductToCart, addSecondProductToCart } = require('../../helpers/catalog.helpers');
+const { catalogPath } = require('../../helpers/routes.helper');
 
 
 
@@ -9,7 +10,7 @@ const { addFirstProductToCart, addSecondProductToCart } = require('../../helpers
 test('@smoke should render secondary cart UI correctly', async ({ page }) => {
     const secondaryCart = new SecondaryCart(page);
 
-    await page.goto('https://ef-storefront-web-qa.enviaflores.com/florerias-nuevo-leon/monterrey')
+    await page.goto(catalogPath)
 
     // Helper
     await addSecondProductToCart(page)
@@ -23,7 +24,7 @@ test('@smoke should render secondary cart UI correctly', async ({ page }) => {
 test('@smoke should display the secondary cart with correct information after adding a product', async ({ page }) => {
     const secondaryCart = new SecondaryCart(page);
 
-    await page.goto('https://ef-storefront-web-qa.enviaflores.com/florerias-nuevo-leon/monterrey')
+    await page.goto(catalogPath)
 
     // Helper
     await addFirstProductToCart(page)
@@ -59,4 +60,3 @@ test('@smoke should display the secondary cart with correct information after ad
     console.log('\nThe product information in the secondary cart matches the product information in the catalog.')
     
 })
-

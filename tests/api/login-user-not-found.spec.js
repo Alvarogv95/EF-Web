@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+const { test, expect } = require('@playwright/test');
 
 test.describe('Login API', () => {
 
@@ -19,15 +19,10 @@ test.describe('Login API', () => {
       }
     );
 
-    console.log('STATUS:', response.status());
-    console.log('BODY:', await response.text());
-
     // Status
     expect(response.status()).toBe(422);
 
     const body = await response.json();
-
-    console.log(body);
 
     // Validaciones
     expect(body.ok).toBe(false);

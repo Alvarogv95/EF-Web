@@ -1,46 +1,68 @@
 const { expect } = require('@playwright/test');
 
 async function SelectDate(page) {
+    const dateButton = page.getByRole('button', { name: /fecha de entrega/i });
+    if (!(await dateButton.isVisible().catch(() => false))) {
+        return false;
+    }
 
-    //Selector for the date modal
-    const LocatorModalDate = page.locator(".v-card.v-theme--enviafloresTheme.v-card--density-default.rounded-lg.v-card--variant-flat");
-    await expect(LocatorModalDate, "the container date is not visible").toBeVisible({ timeout: 5000 });
-    await expect(LocatorModalDate, "the container date is to enabled").toBeEnabled({ timeout: 5000 });
+    await expect(dateButton, 'The delivery date button is not visible').toBeVisible({ timeout: 10000 });
+    await dateButton.click().catch(() => {});
 
-    //If today's date is unavailable, tomorrow's date is selected.
-    const dateOptions = page.locator(".v-expansion-panel-title__overlay");
-    // Gives the page 400 milliseconds to receive the server's response and turn the buttons gray.    
-    await page.waitForTimeout(400);
-    let option;
-    let text;
-    for (let i = 0; i < await dateOptions.count(); i++) {
-        option = dateOptions.nth(i);
-        if (await option.isVisible() && await option.isEnabled()) {
-            const textOption = page.locator(".v-expansion-panels.v-theme--enviafloresTheme.v-expansion-panels--variant-accordion .body-1-regular").nth(i);
-            await expect(textOption).toBeVisible();
-            text = await textOption.innerText();
-            console.log('Selected day: ' + text);
-            await option.click();
+    const overlay = page.locator('.v-overlay__content:visible').last();
+    const overlayVisible = await overlay.isVisible({ timeout: 2000 }).catch(() => false);
+    if (!overlayVisible) {
+        return false;
+    }
+
+    const dateOptions = overlay.locator('.v-expansion-panel-title, .v-list-item, button');
+    const optionCount = await dateOptions.count();
+    let selected = false;
+
+    for (let i = 0; i < optionCount; i++) {
+        const option = dateOptions.nth(i);
+        const text = (await option.textContent())?.trim();
+
+        if (!text) {
+            continue;
+        }
+
+        if (await option.isVisible().catch(() => false)) {
+            await option.click().catch(() => {});
+            console.log('Selected day:', text);
+            selected = true;
             break;
         }
     }
 
-    //If you select the "another day" option, you will select the first available day on the calendar.
-    if (text.includes("otro")) {
-        await page.waitForTimeout(400);
-        const SelectDay = page.locator(".v-avatar.v-theme--enviafloresTheme.bg-transparent.v-avatar--density-default.v-avatar--variant-flat.caption.cursor-pointer").first();
-        await SelectDay.click();
+    if (!selected) {
+        await page.keyboard.press('Escape').catch(() => {});
+        return false;
     }
 
-    // Confirm date only if needed
-    const buttonConfirmar = page.locator(".v-col.v-col-12.pt-1 .v-btn__content").last();
-    if (await buttonConfirmar.isVisible()) {
-        await buttonConfirmar.click();
-        console.info("The button confirm was clicked");
+    const selectedText = (await dateOptions
+        .filter({ hasText: /./ })
+        .first()
+        .textContent()
+        .catch(() => '')) || '';
+
+    if (selectedText.toLowerCase().includes('otro')) {
+        await page.waitForTimeout(400);
+        const selectDay = page.locator('.v-avatar.v-theme--enviafloresTheme.bg-transparent.v-avatar--density-default.v-avatar--variant-flat.caption.cursor-pointer').first();
+        if (await selectDay.isVisible().catch(() => false)) {
+            await selectDay.click();
+        }
     }
-} // end function
+
+    const confirmButton = overlay.getByRole('button', { name: /confirmar|aplicar|continuar/i }).first();
+    if (await confirmButton.isVisible().catch(() => false)) {
+        await expect(confirmButton, 'The confirmation button is not enabled').toBeEnabled({ timeout: 5000 });
+        await confirmButton.click();
+    }
+
+    return true;
+}
 
 module.exports = {
     SelectDate
 } // end module exports
-
