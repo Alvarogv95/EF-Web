@@ -3,7 +3,14 @@
   "version": "1.0.0",
   "description": "Framework EnviaFlores",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test tests/smoke",
+    "test:smoke:chromium": "playwright test tests/smoke --project=chromium",
+    "test:api": "playwright test tests/api --project=chromium",
+    "test:shipping": "playwright test tests/smoke/shipping-selector.spec.js --project=chromium",
+    "report": "playwright show-report"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alvarogarciaEF/QA---EnviaFlores.git"

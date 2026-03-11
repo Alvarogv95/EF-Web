@@ -1,6 +1,5 @@
 const { expect } = require('@playwright/test');
-
-export class LoginPage {
+class LoginPage {
   constructor(page) {
     this.page = page;
 
@@ -27,3 +26,5 @@ export class LoginPage {
     await this.submitBtn.click();
   }
 }
+
+module.exports = { LoginPage };

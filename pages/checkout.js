@@ -1,4 +1,4 @@
-import { Page, Locator, expect } from '@playwright/test';
+const { expect } = require('@playwright/test');
 
 // Reutilizable para cualquier flujo
 // Encapsula TODA la lógica del checkout
@@ -66,10 +66,6 @@ class Checkout {
         await expect(this.phoneInput, 'The phone input is not enabled').toBeEnabled({ timeout: 3000 });
     }
     
-    async validateVisibilityAddressSelected(){
-        await expect()
-    }
-
     async getProductName(){
         return (await this.nameProduct.textContent())?.trim();
     }

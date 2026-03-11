@@ -2,13 +2,14 @@ const { test, expect } = require('@playwright/test');
 const { MainCart } = require('../../pages/main.cart');
 const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { addFirstProductToCart } = require('../../helpers/catalog.helpers');
+const { catalogPath } = require('../../helpers/routes.helper');
 
 
 test('@smoke should display main cart with product, delivery info and order summary', async ({ page }) => {
     const mainCart = new MainCart(page);
     const secondaryCart = new SecondaryCart(page);
 
-    await page.goto('https://ef-storefront-web-qa.enviaflores.com/florerias-nuevo-leon/monterrey')
+    await page.goto(catalogPath)
 
     // Helper
     await addFirstProductToCart(page)
@@ -29,7 +30,7 @@ test('@smoke product name and total is consistent between secondary and main car
     const mainCart = new MainCart(page);
     const secondaryCart = new SecondaryCart(page);
 
-    await page.goto('https://ef-storefront-web-qa.enviaflores.com/florerias-nuevo-leon/monterrey')
+    await page.goto(catalogPath)
 
     // Helper
     await addFirstProductToCart(page)

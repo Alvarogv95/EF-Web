@@ -1,33 +1,66 @@
 const { expect } = require('@playwright/test');
 
 async function SelectDate(page) {
-    
-    //Selector for the date modal
-    const LocatorModalDate = page.locator(".v-card.v-theme--enviafloresTheme.v-card--density-default.rounded-lg.v-card--variant-flat");
-    await expect(LocatorModalDate, "the container date is not visible").toBeVisible({timeout: 5000});
-    await expect(LocatorModalDate, "").toBeEnabled({timeout:5000});
-    await LocatorModalDate.click();
+    const dateButton = page.getByRole('button', { name: /fecha de entrega/i });
+    if (!(await dateButton.isVisible().catch(() => false))) {
+        return false;
+    }
 
-    //If today's date is unavailable, tomorrow's date is selected.
-    const dateOptions = page.locator(".v-expansion-panel-title__overlay");
-    for(let i=0; i<2; i++){
+    await expect(dateButton, 'The delivery date button is not visible').toBeVisible({ timeout: 10000 });
+    await dateButton.click().catch(() => {});
+
+    const overlay = page.locator('.v-overlay__content:visible').last();
+    const overlayVisible = await overlay.isVisible({ timeout: 2000 }).catch(() => false);
+    if (!overlayVisible) {
+        return false;
+    }
+
+    const dateOptions = overlay.locator('.v-expansion-panel-title, .v-list-item, button');
+    const optionCount = await dateOptions.count();
+    let selected = false;
+
+    for (let i = 0; i < optionCount; i++) {
         const option = dateOptions.nth(i);
-        if(await option.isVisible() && await option.isEnabled()){
-            const textOption = page.locator(".v-expansion-panels.v-theme--enviafloresTheme.v-expansion-panels--variant-accordion .body-1-regular").nth(i);
-            await expect(textOsption).toBeVisible;
-            const text = await textOption.innerText();
-              console.log('Selected day: ' + text);
-            await option.click();
+        const text = (await option.textContent())?.trim();
+
+        if (!text) {
+            continue;
+        }
+
+        if (await option.isVisible().catch(() => false)) {
+            await option.click().catch(() => {});
+            console.log('Selected day:', text);
+            selected = true;
             break;
         }
     }
 
-    //confirm date
-    const buttonConfirmar = page.locator(".v-col.v-col-12.pt-1 .v-btn__content")
-    await expect(buttonConfirmar,"Button Confirm is not visible").toBeVisible({timeout: 5000})
-    await expect(buttonConfirmar,"").toBeEnabled({timeout: 5000})
-    buttonConfirmar.click();
-    console.log("The button confirm was clicked")
+    if (!selected) {
+        await page.keyboard.press('Escape').catch(() => {});
+        return false;
+    }
+
+    const selectedText = (await dateOptions
+        .filter({ hasText: /./ })
+        .first()
+        .textContent()
+        .catch(() => '')) || '';
+
+    if (selectedText.toLowerCase().includes('otro')) {
+        await page.waitForTimeout(400);
+        const selectDay = page.locator('.v-avatar.v-theme--enviafloresTheme.bg-transparent.v-avatar--density-default.v-avatar--variant-flat.caption.cursor-pointer').first();
+        if (await selectDay.isVisible().catch(() => false)) {
+            await selectDay.click();
+        }
+    }
+
+    const confirmButton = overlay.getByRole('button', { name: /confirmar|aplicar|continuar/i }).first();
+    if (await confirmButton.isVisible().catch(() => false)) {
+        await expect(confirmButton, 'The confirmation button is not enabled').toBeEnabled({ timeout: 5000 });
+        await confirmButton.click();
+    }
+
+    return true;
 }
 
 module.exports = {

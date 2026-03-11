@@ -1,5 +1,5 @@
-import dotenv from 'dotenv';
-import { defineConfig, devices } from '@playwright/test';
+const dotenv = require('dotenv');
+const { defineConfig, devices } = require('@playwright/test');
 
 const env = process.env.ENV || 'qa';
 
@@ -21,7 +21,7 @@ if (process.env.CI) {
   console.log(`Base URL: ${process.env.BASE_URL}\n`);
 }
 
-export default defineConfig({
+module.exports = defineConfig({
   testDir: './tests',
   outputDir: 'test-results',
 
