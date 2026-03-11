@@ -26,7 +26,7 @@ class SecondaryCart {
       .locator('.d-flex.ga-1.overline-regular.lg--caption-regular.text-black-secondary')
       .first();
 
-    this.productTotal = this.container.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
+    this.productTotal = page.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
     this.productGoToCartButton = this.container.locator('.text-decoration-none .v-btn__content');
 
  
