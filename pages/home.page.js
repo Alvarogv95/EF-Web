@@ -16,7 +16,7 @@ class HomePage {
     this.notificationsDismissBtn = page.getByRole('button', { name: /Quizá después/i });
 
     // Delivery date
-    this.deliverDate = page.locator('.text-ellipsis.text-black-primary') // text content
+    this.deliveryDate = page.locator('.text-ellipsis.text-black-primary') // text content
     this.today = page.getByText(/Hoy|Today/)
     this.tomorrow = page.getByText(/Mañana|Tomorrow/)
     this.anotherDay = page.getByText(/Otro día|Another day/)
@@ -113,23 +113,21 @@ class HomePage {
   }
 
   async selectToday(){
-    await expect(this.deliverDate, 'The container "Delivery date" is not enabled').toBeEnabled({ timeout: 5000 })
-    await this.deliverDate.click()
+    await expect(this.deliveryDate, 'The container "Delivery date" is not enabled').toBeEnabled({ timeout: 5000 })
+    await this.deliveryDate.click()
 
     await expect(this.today, 'The option "Today" is not enabled').toBeEnabled({ timeout: 5000 })
     await this.today.click()
-    this.selectedDate = await this.today.textContent()
-    console.log('Date selected in home "Today"', this.selectedDate)
+    console.log('Date selected in home "Today"')
   }
 
   async selectTomorrow(){
-    await expect(this.deliverDate, 'The container "Delivery date" is not enabled').toBeEnabled({ timeout: 5000 })
+    await expect(this.deliveryDate, 'The container "Delivery date" is not enabled').toBeEnabled({ timeout: 5000 })
     await this.deliverDate.click()
     
     await expect(this.tomorrow, 'The option "Tomorrow" is not enabled').toBeEnabled({ timeout: 5000 })
     await this.tomorrow.click()
-    this.selectedDate = await this.tomorrow.textContent()
-    console.log('Date selected in home "Tomorrow"', this.selectedDate)
+    console.log('Date selected in home "Tomorrow"')
   }
 
   async clickViewGifts() {
