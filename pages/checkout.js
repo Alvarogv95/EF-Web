@@ -8,34 +8,32 @@ class Checkout {
 
         //Locators left side  - steps
         this.page = page;
-        this.titleCheckout = page.locator('.v-col.v-col-12.title-xs-semibold.md--title-l-semibold.text-black-primary') // text "Checkout"
-        this.yourPhone = page.locator('.text-truncate.body-1-semibold.md--title-xs-semibold.text-black-primary').first() // step "Your phone"
-        this.shippingAddress = page.locator('.text-truncate.body-1-semibold.md--title-xs-semibold.text-black-primary').nth(1) // step "Shipping address"
-        this.dateAndSchedule = page.locator('.text-truncate.body-1-semibold.md--title-xs-semibold.text-black-primary').nth(2) // step "Date and schedule"
-        this.addMessage = page.locator('.text-truncate.body-1-semibold.md--title-xs-semibold.text-black-primary').nth(3) // step "Add a message"
-        this.completeYouPayment = page.locator('.text-truncate.body-1-semibold.md--title-xs-semibold.text-black-primary').nth(4) // step "Complete your payment"
+        this.titleCheckout = page.getByText(/Proceso de compra|Checkout/) // text "Checkout"
+        this.yourPhone = page.getByText(/Your phone number|Confirma tu teléfono/) // step "Your phone"
+        this.shippingAddress = page.getByText(/Shipping address|Elige a quién enviarlo/) // step "Shipping address"
+        this.dateAndSchedule = page.getByText(/Date and schedule|Escoge un horario/) // step "Date and schedule"
+        this.addMessage = page.getByText(/Add a message|Agrega una dedicatoria/) // step "Add a message"
+        this.completeYouPayment = page.getByText(/Complete your payment|Completa el pago/) // step "Complete your payment"
 
         // Locators left side - step your phone number
         this.phoneInput = page.locator('input[inputmode="numeric"]');
-        this.nextButton1 = page.locator('.v-card.v-theme--enviafloresTheme.v-card--density-default.rounded-lg.v-card--variant-flat.pa-2.pa-md-4').first().locator('.v-btn__content') // button "Next" step your phone
+        this.nextButton = page.getByText(/Siguiente|Next/)
 
         // Locators left side - step shipping address
         // Esto solo será utilizado en caso de que el usuario ya tenga dirección guardada
-        this.destinatario = page.locator('.text-ellipsis.cursor-pointer.body-2-semibold.md--body-1-semibold')
-        this.direcccionDestinatario = page.locator('.body-2-regular.text-truncate')
-        this.nextButton2 = page.locator('.v-card.v-theme--enviafloresTheme.v-card--density-default.rounded-lg.v-card--variant-flat.pa-2.pa-md-4').nth(1).locator('.v-btn__content').nth(1) // button "Next" step your phone
-
+        this.destinatario = page.locator('.text-ellipsis.cursor-pointer.body-2-semibold.md--body-1-semibold') // text
+        this.direcccionDestinatario = page.locator('.w-100.d-flex.flex-column.overflow-hidden .body-2-regular.text-truncate') // text
 
         // Locators right side - order summary
-        this.orderSummary = page.locator('.v-col.v-col-12.d-flex.flex-column.ga-3 .title-xs-semibold.text-black-primary') // text "Order summary"
+        this.orderSummary = page.getByText(/Resumen del pedido|Order Summary/)
         this.subtotalText = page.locator('.d-flex.lg--body-1-regular.body-2-regular.justify-space-between.text-black-primary')
-        this.total = page.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer') // amount 
+        this.total = page.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer') // amount value
 
         // locator right side - your products
-        this.yourProductsText = page.locator('.d-flex.align-center.justify-space-between.mb-4 .title-xs-semibold.text-black-primary')
+        this.yourProductsText = page.getByText(/Your products|Tus productos/)
         this.imageProduct = page.locator('.v-col.v-col-12.d-flex.flex-column .v-img__img.v-img__img--contain') // src image product
         this.nameProduct = page.locator('.body-2-regular.text-black-primary.text-truncate') // text name product
-        this.priceProduct = page.locator('.d-inline-flex.ga-1.text-black-primary.flex-column .currency__integer')
+        this.priceProduct = page.locator('.d-inline-flex.ga-1.text-black-primary.flex-column .currency__integer') // amount
 
     } // end constructor
 
@@ -66,6 +64,7 @@ class Checkout {
         await expect(this.phoneInput, 'The phone input is not enabled').toBeEnabled({ timeout: 3000 });
     }
     
+    // your products
     async getProductName(){
         return (await this.nameProduct.textContent())?.trim();
     }
@@ -78,6 +77,7 @@ class Checkout {
         return (await this.priceProduct.textContent())?.trim();
     }
 
+    // order sumary final total
     async getTotalAmount(){
         return (await this.total.textContent())?.trim();
     }
