@@ -15,6 +15,7 @@ class MainCart {
         this.cartproductCurrency = page.locator('.list-item-after .currency__symbol.align-self-start.currency__symbol--superscript') 
         this.cartproductAmount = page.locator('.list-item-after .currency__integer') 
         this.cartProductSpinner = page.locator('input[inputmode="numeric"]')
+        this.cartDeleteIcon = page.locator('.actions-container.actions-container__primary')
 
         // Locators right side
         this.cartSendTo = page.locator('.v-col.v-col-12.pt-0.pt-md-3.body-1-semibold.lg--title-xs-semibold.text-black-primary')
@@ -33,16 +34,17 @@ class MainCart {
     } // end constructor
 
     async validateBasicCartInfo(){
-        await expect(this.containerItem, 'The row of the product in the cart is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.titleShoppingCart, 'The title "Shopping cart" is not visible').toBeVisible( { timeout: 3000 });
+        await expect(this.containerItem, 'The row of the product in the main cart is not visible').toBeVisible({ timeout: 3000 });
+        await expect(this.titleShoppingCart, 'The title "Shopping cart" in the main cart is not visible').toBeVisible( { timeout: 3000 });
 
-        await expect(this.cartProductName, 'The product name in the cart is not visible').toBeVisible( { timeout: 3000});
-        await expect(this.cartProductName, 'The product name in the cart is empty').not.toBeEmpty();
+        await expect(this.cartProductName, 'The product name in the main cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartProductName, 'The product name in the main cart is empty').not.toBeEmpty();
 
-        await expect(this.cartProductImage, 'The product image in the cart is not visible').toBeVisible( { timeout: 3000});
-        await expect(this.cartproductCurrency, 'The product currency in the cart is not visible').toBeVisible( { timeout: 3000});
-        await expect(this.cartproductAmount, 'The product amount in the cart is not visible').toBeVisible( { timeout: 3000});
-        await expect(this.cartProductSpinner, 'The product spinner in the cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartProductImage, 'The product image in the main cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartproductCurrency, 'The product currency in the main cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartproductAmount, 'The product amount in the main cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartProductSpinner, 'The product spinner in the main cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartDeleteIcon, 'The delete icon in the main cart is not visible').toBeVisible({ timeout: 3000 })
     }
 
     async validateSendToInfo() {
@@ -63,6 +65,11 @@ class MainCart {
         await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });
     }
 
+    async deleteProduct(){
+        await expect(this.cartDeleteIcon,'The delete icon in the main cart is not enabled').toBeEnabled({ timeout: 5000 })
+        await this.cartDeleteIcon.click()
+        console.log('Products was eliminated')
+    }
     async goToCheckout(){
         await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });
         await this.cartProceedToCheckoutButton.click()
@@ -70,7 +77,6 @@ class MainCart {
         await this.page.waitForLoadState('networkidle').catch(() => {})
         await expect(this.page, 'The cart CTA did not redirect the user to checkout').toHaveURL(/checkout/)
     }
-
 
     // left side 
     async getCartProductName() {
@@ -94,6 +100,7 @@ class MainCart {
     async getCartTotal() {
          return (await this.cartTotalAmount.textContent())?.trim();
     }
+
 
 } // end class 
 

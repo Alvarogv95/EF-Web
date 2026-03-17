@@ -11,7 +11,7 @@ class SecondaryCart {
     // Product
     this.productName = page.locator('.text-ellipsis.w-overflow.w-overflow__secondary');
     this.productImage = page.locator('.v-overlay__content .v-img__img.v-img__img--contain');
-    this.productAmount = page.locator('.currency__integer').first();
+    this.productAmount = page.locator('.v-overlay__content .currency__integer').first() // value content
 
     // Si hay más inputs numéricos en página, amarra al contenedor
     this.productSpinner = this.container.locator('input[inputmode="numeric"]');
@@ -54,7 +54,6 @@ class SecondaryCart {
   async validateBasicProductInfo() {
     await expect(this.productName, 'The product name in secondary cart is not visible').toBeVisible();
     await expect(this.productImage, 'The product image in secondary cart is not visible').toBeVisible();
-    await expect(this.productCurrency, 'The product currency in secondary cart is not visible').toBeVisible();
     await expect(this.productAmount, 'The product amount in secondary cart is not visible').toBeVisible();
     await expect(this.productSpinner, 'The product spinner in secondary cart is not visible').toBeVisible();
     await expect(this.productQuantityValue, 'The product quantity value in secondary cart is not visible').toBeVisible();

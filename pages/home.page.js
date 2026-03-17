@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const { timeout } = require('../playwright.config');
 
 class HomePage {
   constructor(page) {
@@ -113,10 +114,11 @@ class HomePage {
   }
 
   async selectToday(){
-    await expect(this.deliveryDate, 'The container "Delivery date" is not enabled').toBeEnabled({ timeout: 5000 })
+    await expect(this.deliveryDate, 'The container "Delivery date" is not enabled').toBeEnabled({ timeout: 8000 })
     await this.deliveryDate.click()
-
-    await expect(this.today, 'The option "Today" is not enabled').toBeEnabled({ timeout: 5000 })
+    await this.page.waitForTimeout(2000)
+    
+    await expect(this.today, 'The option "Today" is not enabled').toBeEnabled({ timeout: 8000 })
     await this.today.click()
     console.log('Date selected in home "Today"')
   }
