@@ -24,6 +24,9 @@ test('@smoke should display main cart with product, delivery info and order summ
     await mainCart.validateButtonProceedToCheckout()
     console.log('Main cart UI is rendered correctly with all expected elements visible.\n')
 
+    await mainCart.deleteProduct()
+
+
 })
 
 test('@smoke product name and total is consistent between secondary and main cart', async ({ page }) => {
@@ -55,4 +58,6 @@ test('@smoke product name and total is consistent between secondary and main car
     await expect(mainCartTotal, 'The product total in the main cart does not match the product total in the secondary cart').toEqual(secondaryCartTotal)
 
     console.log('\nThe product name and total in the main cart are consistent with the secondary cart.\n')
+
+    await mainCart.deleteProduct()
 })

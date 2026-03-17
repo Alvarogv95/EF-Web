@@ -21,6 +21,9 @@ class SecondaryCart {
       .locator('.d-flex.ga-1.overline-regular.lg--caption-regular.text-black-secondary')
       .first();
 
+    this.cartDeleteIcon = page.locator('.mt-auto > .v-btn')
+
+
     this.productTotal = page.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
     this.productGoToCartButton = this.container.locator('.text-decoration-none .v-btn__content');
 
@@ -58,10 +61,18 @@ class SecondaryCart {
     await expect(this.productSpinner, 'The product spinner in secondary cart is not visible').toBeVisible();
     await expect(this.productQuantityValue, 'The product quantity value in secondary cart is not visible').toBeVisible();
     await expect(this.productTotal, 'The product total in secondary cart is not visible').toBeVisible();
+    await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not visible').toBeVisible()
   }
 
   async validateGoToCartButton() {
     await expect(this.productGoToCartButton, 'The button "Go to cart" is not visible').toBeVisible({ timeout: 15000 });
+  }
+
+  async deleteProduct(){
+    await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not enabled').toBeEnabled({ timeout: 5000 })
+    await this.cartDeleteIcon.click()
+    console.log('Product was eliminated in the secondary cart')
+
   }
 
   async goToCart() {

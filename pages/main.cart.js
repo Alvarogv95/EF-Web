@@ -68,7 +68,7 @@ class MainCart {
     async deleteProduct(){
         await expect(this.cartDeleteIcon,'The delete icon in the main cart is not enabled').toBeEnabled({ timeout: 5000 })
         await this.cartDeleteIcon.click()
-        console.log('Products was eliminated')
+        console.log('Product was eliminated in the main cart')
     }
     async goToCheckout(){
         await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });

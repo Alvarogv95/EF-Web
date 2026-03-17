@@ -19,6 +19,8 @@ test('@smoke should render secondary cart UI correctly', async ({ page }) => {
     await secondaryCart.validateBasicProductInfo()
     await secondaryCart.validateGoToCartButton()
     console.log('Secondary cart UI is rendered correctly with all expected elements visible.\n')
+
+    await secondaryCart.deleteProduct()
 })
 
 test('@smoke should display the secondary cart with correct information after adding a product', async ({ page }) => {
@@ -58,5 +60,7 @@ test('@smoke should display the secondary cart with correct information after ad
     await expect(secondaryCartTotal, 'The product total in the secondary cart does not match the product price in the catalog').toContain(textPriceProductCatalog)
 
     console.log('\nThe product information in the secondary cart matches the product information in the catalog.')
+
+    await secondaryCart.deleteProduct()
     
 })
