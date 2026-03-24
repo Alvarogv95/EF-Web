@@ -16,6 +16,7 @@ class MainCart {
         this.cartproductCurrency = this.containerItem.locator('.currency__symbol').first()
         this.cartproductAmount = this.containerItem.locator('.currency__integer').first()
         this.cartProductSpinner = this.containerItem.locator('input[inputmode="numeric"]')
+        this.cartDeleteIcon = this.containerItem.locator('.actions-container.actions-container__primary').first()
 
         // Locators right side
         this.cartSendTo = page.getByText(/^Enviar a:$/)
@@ -64,6 +65,12 @@ class MainCart {
     async validateButtonProceedToCheckout() {
         await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not visible').toBeVisible({ timeout: 3000 });
         await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });
+    }
+
+    async deleteProduct() {
+        await expect(this.cartDeleteIcon, 'The delete icon in the main cart is not visible').toBeVisible({ timeout: 15000 });
+        await expect(this.cartDeleteIcon, 'The delete icon in the main cart is not enabled').toBeEnabled({ timeout: 15000 });
+        await this.cartDeleteIcon.click();
     }
 
     async goToCheckout(){

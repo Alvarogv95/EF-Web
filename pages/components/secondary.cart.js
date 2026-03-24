@@ -28,6 +28,7 @@ class SecondaryCart {
 
     this.productTotal = this.container.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
     this.productGoToCartButton = this.container.getByRole('button', { name: /ir al carrito/i }).first();
+    this.cartDeleteIcon = this.container.locator('.mt-auto > .v-btn').first();
 
  
     this.cartEmptyMessage = this.container.locator('.text-black-primary');
@@ -68,6 +69,12 @@ class SecondaryCart {
 
   async validateGoToCartButton() {
     await expect(this.productGoToCartButton, 'The button "Go to cart" is not visible').toBeVisible({ timeout: 15000 });
+  }
+
+  async deleteProduct() {
+    await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not visible').toBeVisible({ timeout: 15000 });
+    await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not enabled').toBeEnabled({ timeout: 15000 });
+    await this.cartDeleteIcon.click();
   }
 
   async goToCart() {
