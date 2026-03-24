@@ -4,7 +4,7 @@ class LoginPage {
     this.page = page;
 
     this.openMenuBtn = page.getByRole('button', { name: /abrir el menú/i });
-    this.loginLink = page.getByText('Iniciar sesión');
+    this.loginLink = page.getByTestId('user-menu-login');
     this.emailInput = page.getByRole('textbox', { name: /correo electrónico/i });
     this.passInput = page.getByRole('textbox', { name: /contraseña/i });
     this.submitBtn = page.getByRole('button', { name: /^Iniciar sesión$/i });

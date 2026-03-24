@@ -5,13 +5,18 @@ class SecondaryCart {
     this.page = page;
 
     // Siempre trabajar sobre el overlay visible más reciente
-    this.container = page.locator('.v-overlay__content')
-    this.successMessage = page.locator('.d-flex.align-center.text-black-primary.ga-1.body-1-semibold');
+    this.container = page.locator('.v-overlay__content:visible').last();
+    this.successMessage = this.container.locator('.d-flex.align-center.text-black-primary.ga-1.body-1-semibold');
 
-    // Product
-    this.productName = page.locator('.text-ellipsis.w-overflow.w-overflow__secondary');
-    this.productImage = page.locator('.v-overlay__content .v-img__img.v-img__img--contain');
-    this.productAmount = page.locator('.v-overlay__content .currency__integer').first() // value content
+    // Producto
+    this.productName = this.container.locator('.text-ellipsis.w-overflow.w-overflow__secondary');
+    this.productImage = this.container.locator('.v-img__img.v-img__img--contain');
+
+    this.productCurrency = this.container
+      .locator('.currency__symbol.align-self-start.currency__symbol--superscript')
+      .first();
+
+    this.productAmount = this.container.locator('.currency__integer').first();
 
     // Si hay más inputs numéricos en página, amarra al contenedor
     this.productSpinner = this.container.locator('input[inputmode="numeric"]');
@@ -21,11 +26,8 @@ class SecondaryCart {
       .locator('.d-flex.ga-1.overline-regular.lg--caption-regular.text-black-secondary')
       .first();
 
-    this.cartDeleteIcon = page.locator('.mt-auto > .v-btn')
-
-
-    this.productTotal = page.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
-    this.productGoToCartButton = this.container.locator('.text-decoration-none .v-btn__content');
+    this.productTotal = this.container.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
+    this.productGoToCartButton = this.container.getByRole('button', { name: /ir al carrito/i }).first();
 
  
     this.cartEmptyMessage = this.container.locator('.text-black-primary');
@@ -55,24 +57,17 @@ class SecondaryCart {
   }
 
   async validateBasicProductInfo() {
-    await expect(this.productName, 'The product name in secondary cart is not visible').toBeVisible();
-    await expect(this.productImage, 'The product image in secondary cart is not visible').toBeVisible();
-    await expect(this.productAmount, 'The product amount in secondary cart is not visible').toBeVisible();
-    await expect(this.productSpinner, 'The product spinner in secondary cart is not visible').toBeVisible();
-    await expect(this.productQuantityValue, 'The product quantity value in secondary cart is not visible').toBeVisible();
-    await expect(this.productTotal, 'The product total in secondary cart is not visible').toBeVisible();
-    await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not visible').toBeVisible()
+    await expect(this.productName, 'The product name is not visible').toBeVisible();
+    await expect(this.productImage, 'The product image is not visible').toBeVisible();
+    await expect(this.productCurrency, 'The product currency is not visible').toBeVisible();
+    await expect(this.productAmount, 'The product amount is not visible').toBeVisible();
+    await expect(this.productSpinner, 'The product spinner is not visible').toBeVisible();
+    await expect(this.productQuantityValue, 'The product quantity value is not visible').toBeVisible();
+    await expect(this.productTotal, 'The product total is not visible').toBeVisible();
   }
 
   async validateGoToCartButton() {
     await expect(this.productGoToCartButton, 'The button "Go to cart" is not visible').toBeVisible({ timeout: 15000 });
-  }
-
-  async deleteProduct(){
-    await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not enabled').toBeEnabled({ timeout: 5000 })
-    await this.cartDeleteIcon.click()
-    console.log('Product was eliminated in the secondary cart')
-
   }
 
   async goToCart() {

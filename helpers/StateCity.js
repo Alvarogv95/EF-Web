@@ -1,5 +1,20 @@
 const { expect } = require('@playwright/test');
-const { time } = require('node:console');
+
+async function getPreferredField(page, testId, fallbackLocator) {
+    const locatorByTestId = page.getByTestId(testId);
+    const hasTestId = await locatorByTestId.count().catch(() => 0);
+
+    return hasTestId ? locatorByTestId : fallbackLocator;
+}
+
+async function readSelectedValue(fieldLocator) {
+    const inputValue = await fieldLocator.inputValue().catch(() => '');
+    if (inputValue) {
+        return inputValue;
+    }
+
+    return ((await fieldLocator.locator('.v-autocomplete__selection-text').textContent().catch(() => '')) || '').trim();
+}
 
 async function SelectSateCity(page) {
 
@@ -10,11 +25,19 @@ async function SelectSateCity(page) {
     await expect(containerMain, "The container main is not Visible").toBeVisible({ timeout: 8000 });
     await expect(containerMain, "The container main is not Enabled").toBeEnabled({ timeout: 8000 });
 
-    const containerState = page.locator(".v-field__input").first();
+    const containerState = await getPreferredField(
+        page,
+        'input-state',
+        page.locator(".v-field__input").first()
+    );
     await expect(containerState, "The container State is not Visible").toBeVisible({ timeout: 8000 });
     await expect(containerState, "The container State is not Enabled").toBeEnabled({ timeout: 8000 });
 
-    const containerCity = page.locator(".v-field__input").last();
+    const containerCity = await getPreferredField(
+        page,
+        'input-city',
+        page.locator(".v-field__input").last()
+    );
     await expect(containerCity, "The container City is not Visible").toBeVisible({ timeout: 8000 });
     await expect(containerCity, "The container City is not Enabled").toBeEnabled({ timeout: 8000 });
 
@@ -27,8 +50,7 @@ async function SelectSateCity(page) {
     const staterandom = Math.floor(Math.random() * totalstates);
     await states.nth(staterandom).scrollIntoViewIfNeeded();
     await states.nth(staterandom).click();
-    const textState = containerState.locator(".v-autocomplete__selection-text");
-    console.log("The selected State is " + await textState.textContent());
+    console.log("The selected State is " + await readSelectedValue(containerState));
     await expect (states.first()).toBeHidden({timeout:3000});
 
     //random city selection
@@ -39,8 +61,7 @@ async function SelectSateCity(page) {
     const cityrandom = Math.floor(Math.random() * totalcity);
     await city.nth(cityrandom).scrollIntoViewIfNeeded();
     await city.nth(cityrandom).click();
-    const textCity = containerCity.locator(".v-autocomplete__selection-text");
-    console.log("The selected City is " + await textCity.textContent());
+    console.log("The selected City is " + await readSelectedValue(containerCity));
     await expect (city.first()).toBeHidden({timeout:3000});
     
 

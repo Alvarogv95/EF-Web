@@ -41,6 +41,7 @@ module.exports = defineConfig({
 
   use: {
     baseURL: process.env.BASE_URL,
+    testIdAttribute: 'test-id',
     navigationTimeout: 60000,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',

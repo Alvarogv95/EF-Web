@@ -5,11 +5,10 @@ class HomePage {
   constructor(page) {
     this.page = page;
 
-    //Temporalmente con xphats jeje 
-    this.stateInput = page.locator('xpath=(//*[normalize-space()="Estado *"]/following::input[@type="text"])[1]');
-    this.cityInput = page.locator('xpath=(//*[normalize-space()="Ciudad *"]/following::input[@type="text"])[1]');
+    this.stateInput = page.getByTestId('input-state');
+    this.cityInput = page.getByTestId('input-city');
 
-    this.viewGiftsButton = page.getByRole('button', { name: /Ver regalos/i });
+    this.viewGiftsButton = page.getByTestId('btn-searchitems-home-delivery');
     this.appBannerDismissBtn = page.getByRole('button', { name: /Quizá después/i });
 
     // Modal notificaciones (si aparece)
@@ -29,8 +28,8 @@ class HomePage {
     await this.dismissAppBannerIfPresent();
     await this.dismissNotificationsIfPresent();
 
-    await expect(this.stateInput.first()).toBeVisible({ timeout: 15000 });
-    await expect(this.stateInput.first()).toBeEnabled({ timeout: 15000 });
+    await expect(this.stateInput).toBeVisible({ timeout: 15000 });
+    await expect(this.stateInput).toBeEnabled({ timeout: 15000 });
   }
 
   async dismissAppBannerIfPresent() {
@@ -49,8 +48,8 @@ class HomePage {
   async selectEstado(nombreEstado) {
     await this.page.keyboard.press('Escape');
 
-    await expect(this.stateInput.first()).toBeEnabled({ timeout: 15000 });
-    await this.stateInput.first().click();
+    await expect(this.stateInput).toBeEnabled({ timeout: 15000 });
+    await this.stateInput.click();
 
     const overlay = this.page.locator('.v-overlay__content:visible').last();
     await expect(overlay).toBeVisible({ timeout: 15000 });
@@ -79,8 +78,8 @@ class HomePage {
   async selectCiudad(nombreCiudad) {
     await this.page.keyboard.press('Escape');
 
-    await expect(this.cityInput.first()).toBeEnabled({ timeout: 15000 });
-    await this.cityInput.first().click();
+    await expect(this.cityInput).toBeEnabled({ timeout: 15000 });
+    await this.cityInput.click();
 
     const overlay = this.page.locator('.v-overlay__content:visible').last();
     await expect(overlay).toBeVisible({ timeout: 15000 });
