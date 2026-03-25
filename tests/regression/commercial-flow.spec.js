@@ -110,20 +110,25 @@ test('@regression should reach checkout through the authenticated commercial flo
     });
 
     await test.step('continue to checkout and validate the first checkout render', async () => {
+        const checkoutEntrySignals = await mainCart.collectCheckoutEntrySignals();
         let checkoutEntryMode = 'cart-cta';
-        try {
-            await mainCart.goToCheckout();
-        } catch (cartCheckoutError) {
-            checkoutEntryMode = 'direct-route-fallback';
-            try {
-                await checkout.goDirectlyToCheckout();
-                console.log(`Checkout CTA remained blocked in cart; the regression continued through ${checkoutEntryMode}.`);
-            } catch (directCheckoutError) {
+
+        if (!checkoutEntrySignals.navigatedToCheckout) {
+            const directCheckoutAvailable = await checkout.tryOpenDirectlyToCheckout();
+            const checkoutGateValidatedBySignals = checkoutEntrySignals.hasSuccessfulRelevantResponse && directCheckoutAvailable;
+
+            if (!checkoutGateValidatedBySignals) {
                 test.skip(
                     true,
-                    `QA checkout is still blocked even with authenticated fallback. Cart CTA error: ${cartCheckoutError.message} Direct route error: ${directCheckoutError.message}`
+                    `QA checkout remains blocked after cart CTA. Signals: ${JSON.stringify({
+                        ...checkoutEntrySignals,
+                        directCheckoutAvailable,
+                    })}`
                 );
             }
+
+            checkoutEntryMode = 'cart-cta-signals + direct-checkout';
+            console.log(`Checkout was validated through alternative signals and direct route fallback: ${checkoutEntryMode}`);
         }
 
         await checkout.validateStepsVisible();

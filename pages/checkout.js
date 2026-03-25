@@ -85,10 +85,15 @@ class Checkout {
         await expect(this.phoneInput, 'The phone input is not enabled').toBeEnabled({ timeout: 3000 });
     }
 
-    async goDirectlyToCheckout() {
+    async tryOpenDirectlyToCheckout() {
         await this.page.goto('/checkout', { waitUntil: 'domcontentloaded' });
         await this.page.waitForLoadState('networkidle').catch(() => {});
-        await expect(this.page, 'The direct checkout route is still not accessible in the current authenticated session').toHaveURL(/\/checkout/, { timeout: 15000 });
+        return /\/checkout/.test(this.page.url());
+    }
+
+    async goDirectlyToCheckout() {
+        const directCheckoutOpened = await this.tryOpenDirectlyToCheckout();
+        expect(directCheckoutOpened, 'The direct checkout route is still not accessible in the current authenticated session').toBeTruthy();
     }
 
     async continuePhoneStep() {

@@ -125,29 +125,78 @@ class MainCart {
         )
     }
 
-    async goToCheckout(){
-        await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });
-        await this.cartProceedToCheckoutButton.click();
+    async collectCheckoutEntrySignals() {
+        await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 5000 });
 
-        const dateDialog = this.page.getByRole('dialog').filter({ hasText: /¿Cuándo lo entregamos\?/i }).first();
-
-        // Esperar a que el dialogo aparezca si va a aparecer (race condition fix)
-        await dateDialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
-        const deliveryDateRequired = await dateDialog.isVisible().catch(() => false);
-
-        if (deliveryDateRequired) {
-            const dateSelected = await SelectDate(this.page);
-
-            if (!dateSelected) {
-                throw new Error('Checkout was blocked by the delivery date modal, and no valid delivery date could be selected.');
+        const relevantNetworkResponses = [];
+        const responseListener = (response) => {
+            const url = response.url();
+            if (!/shopping-cart|checkout|shipping|delivery|payment/i.test(url)) {
+                return;
             }
 
-            await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled after date selection').toBeEnabled({ timeout: 5000 });
+            relevantNetworkResponses.push({
+                url,
+                status: response.status(),
+                method: response.request().method(),
+            });
+        };
+
+        this.page.on('response', responseListener);
+
+        const dateDialog = this.page.getByRole('dialog').filter({ hasText: /¿Cuándo lo entregamos\?/i }).first();
+        let dateDialogHandled = false;
+        let deliveryDateSelected = null;
+
+        try {
             await this.cartProceedToCheckoutButton.click();
+            await dateDialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+
+            if (await dateDialog.isVisible().catch(() => false)) {
+                dateDialogHandled = true;
+                deliveryDateSelected = await SelectDate(this.page);
+
+                if (deliveryDateSelected) {
+                    await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled after date selection').toBeEnabled({ timeout: 5000 });
+                    await this.cartProceedToCheckoutButton.click();
+                }
+            }
+
+            await Promise.race([
+                this.page.waitForURL(/\/checkout/, { timeout: 12000 }).catch(() => {}),
+                this.page.waitForLoadState('networkidle').catch(() => {}),
+                this.page.waitForTimeout(4000),
+            ]);
+        } finally {
+            this.page.off('response', responseListener);
         }
 
+        const navigatedToCheckout = /\/checkout/.test(this.page.url());
+        const hasSuccessfulRelevantResponse = relevantNetworkResponses.some(({ status }) => status >= 200 && status < 300);
+        const stayedInShoppingCart = /\/shoppingcart/.test(this.page.url());
+
+        return {
+            navigatedToCheckout,
+            stayedInShoppingCart,
+            currentUrl: this.page.url(),
+            dateDialogHandled,
+            deliveryDateSelected,
+            hasSuccessfulRelevantResponse,
+            relevantNetworkResponses,
+        };
+    }
+
+    async goToCheckout(){
+        const signals = await this.collectCheckoutEntrySignals();
         console.log('"Continue with purchase" button clicked');
-        await this.page.waitForURL(/checkout/, { timeout: 15000 });
+
+        if (!signals.navigatedToCheckout) {
+            throw new Error(
+                `Checkout did not open from shopping cart. Signals: ${JSON.stringify(signals)}`
+            );
+        }
+
+        return signals;
     }
 
 
