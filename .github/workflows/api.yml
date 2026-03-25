@@ -36,6 +36,8 @@ jobs:
           CI: true
           ENV: ${{ inputs.environment }}
           BASE_URL: ${{ inputs.base_url || (inputs.environment == 'qa' && vars.BASE_URL_QA || inputs.environment == 'dev' && vars.BASE_URL_DEV || vars.BASE_URL_PROD) }}
+          EF_USER: ${{ secrets.EF_USER }}
+          EF_PASS: ${{ secrets.EF_PASS }}
         run: npx playwright test tests/api
 
       - name: Upload Playwright Report
