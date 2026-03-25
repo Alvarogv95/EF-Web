@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { LoginPage } = require('../../pages/login.page');
 
 
 //POM en construccion jijia 
@@ -8,14 +9,10 @@ test('@smoke Login cta local', async ({ page }) => {
     'Set EF_USER and EF_PASS to enable the UI login smoke.'
   );
 
-  await page.goto('/'); 
-  await page.getByRole('button', { name: /abrir el menú/i }).click();
-  await page.getByTestId('user-menu-login').click();
-  await page.getByRole('textbox', { name: /correo electrónico/i }).fill(process.env.EF_USER);
-  await page.getByRole('textbox', { name: /contraseña/i }).fill(process.env.EF_PASS);
-  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-/*await loginPage.login(user, pass);
-  await homePage.dismissNotificationsIfPresent(); */
+  const loginPage = new LoginPage(page);
+
+  await loginPage.login(process.env.EF_USER, process.env.EF_PASS);
+
   const userMenuBtn = page.getByTestId('user-menu-activator');
   await expect(userMenuBtn).toBeVisible();
   await userMenuBtn.click();

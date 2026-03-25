@@ -16,13 +16,34 @@ class Checkout {
         this.completeYouPayment = page.getByText(/Complete your payment|Completa el pago/) // step "Complete your payment"
 
         // Locators left side - step your phone number
-        this.phoneInput = page.locator('input[inputmode="numeric"]');
-        this.nextButton = page.getByText(/Siguiente|Next/)
+        this.phoneInput = page.locator('input[type="tel"], input[inputmode="numeric"]').first();
+        this.nextButton = page.getByRole('button', { name: /^Siguiente$/i }).first()
+        this.phoneSummary = page.getByText(/\+52/i).first()
 
         // Locators left side - step shipping address
         // Esto solo será utilizado en caso de que el usuario ya tenga dirección guardada
         this.destinatario = page.locator('.text-ellipsis.cursor-pointer.body-2-semibold.md--body-1-semibold') // text
         this.direcccionDestinatario = page.locator('.w-100.d-flex.flex-column.overflow-hidden .body-2-regular.text-truncate') // text
+        this.changeRecipientButton = page.getByRole('button', { name: /^Cambiar$/i }).first()
+
+        // Locators left side - schedule
+        this.scheduleOption = page.getByText(/12:00PM - 5:00PM|4:00PM - 9:00PM/i).first()
+        this.scheduleWarning = page.getByText(/¿A qué hora entregamos tu regalo\?/i)
+
+        // Locators left side - dedication
+        this.messageTextarea = page.locator('textarea').first()
+        this.signatureInput = page.locator('input[placeholder="¿Quién envía?"]').first()
+        this.examplesMessageButton = page.getByRole('button', { name: /ver ejemplos de mensajes/i }).first()
+
+        // Locators left side - payment
+        this.creditCardPaymentButton = page.getByRole('button', { name: /Tarjeta de crédito o débito/i }).first()
+        this.paypalPaymentButton = page.getByRole('button', { name: /^PayPal$/i }).first()
+        this.mercadoPagoPaymentButton = page.getByRole('button', { name: /Mercado Pago/i }).first()
+        this.oxxoPaymentButton = page.getByRole('button', { name: /^OXXO$/i }).first()
+        this.oxxoPaymentRadio = page.locator('input[value="oxxo"]').first()
+        this.oxxoPaymentDescription = page.getByText(/Menciona el número de referencia y paga en cualquier OXXO/i)
+        this.speiPaymentButton = page.getByRole('button', { name: /^SPEI$/i }).first()
+        this.completePurchaseButton = page.getByRole('button', { name: /Completar compra/i }).first()
 
         // Locators right side - order summary
         this.orderSummary = page.getByText(/Resumen del pedido|Order Summary/)
@@ -62,6 +83,64 @@ class Checkout {
     async validateVisibilityOfPhoneInput(){ //validate if the phone input is visible and can be filled
         await expect(this.phoneInput, 'The phone input is not visible').toBeVisible({ timeout: 3000 });
         await expect(this.phoneInput, 'The phone input is not enabled').toBeEnabled({ timeout: 3000 });
+    }
+
+    async goDirectlyToCheckout() {
+        await this.page.goto('/checkout', { waitUntil: 'domcontentloaded' });
+        await this.page.waitForLoadState('networkidle').catch(() => {});
+        await expect(this.page, 'The direct checkout route is still not accessible in the current authenticated session').toHaveURL(/\/checkout/, { timeout: 15000 });
+    }
+
+    async continuePhoneStep() {
+        if (await this.phoneInput.isVisible().catch(() => false)) {
+            const currentValue = await this.phoneInput.inputValue().catch(() => '');
+            if (!currentValue.trim()) {
+                await this.phoneInput.fill('8181234567');
+            }
+        }
+
+        await expect(this.nextButton, 'The next button is not visible on the phone step').toBeVisible({ timeout: 10000 });
+        await this.nextButton.click();
+        await expect(this.phoneSummary, 'The phone summary should remain visible after confirming the phone step').toBeVisible({ timeout: 10000 });
+    }
+
+    async openScheduleStep() {
+        for (let attempt = 0; attempt < 3; attempt++) {
+            if (await this.scheduleOption.isVisible().catch(() => false)) {
+                return;
+            }
+
+            await expect(this.nextButton, 'The next button is not visible while advancing to the schedule step').toBeVisible({ timeout: 10000 });
+            await this.nextButton.click();
+            await this.page.waitForTimeout(2500);
+        }
+
+        await expect(this.scheduleOption, 'The schedule options were not displayed after confirming the saved recipient').toBeVisible({ timeout: 10000 });
+    }
+
+    async selectScheduleAndContinue() {
+        await expect(this.scheduleOption, 'No valid delivery schedule option is visible').toBeVisible({ timeout: 10000 });
+        await this.scheduleOption.click();
+        await this.nextButton.click();
+        await expect(this.examplesMessageButton, 'The dedication step did not become active after selecting the schedule').toBeVisible({ timeout: 10000 });
+    }
+
+    async fillDedicationAndContinue(message, signature) {
+        await expect(this.messageTextarea, 'The dedication message textarea is not visible').toBeVisible({ timeout: 10000 });
+        await this.messageTextarea.fill(message);
+        await expect(this.signatureInput, 'The dedication signature input is not visible').toBeVisible({ timeout: 10000 });
+        await this.signatureInput.fill(signature);
+        await this.nextButton.click();
+        await expect(this.completePurchaseButton, 'The payment step did not become visible after saving the dedication').toBeVisible({ timeout: 10000 });
+    }
+
+    async selectOxxoPayment() {
+        if (await this.oxxoPaymentButton.isVisible().catch(() => false)) {
+            await this.oxxoPaymentButton.click();
+        }
+
+        await this.oxxoPaymentRadio.check({ force: true });
+        await expect(this.oxxoPaymentDescription, 'The OXXO payment instructions are not visible').toBeVisible({ timeout: 10000 });
     }
     
     // your products

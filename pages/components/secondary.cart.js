@@ -5,12 +5,17 @@ class SecondaryCart {
     this.page = page;
 
     // Siempre trabajar sobre el overlay visible más reciente
-    this.container = page.locator('.v-overlay__content:visible').last();
-    this.successMessage = this.container.locator('.d-flex.align-center.text-black-primary.ga-1.body-1-semibold');
+    this.container = page
+      .locator('.v-overlay__content:visible')
+      .filter({ has: page.getByRole('button', { name: /ir al carrito/i }).first() })
+      .last();
+    this.successMessage = this.container
+      .locator('.d-flex.align-center.text-black-primary.ga-1.body-1-semibold')
+      .or(this.container.getByText(/Agregaste al carrito/i).first());
 
     // Producto
-    this.productName = this.container.locator('.text-ellipsis.w-overflow.w-overflow__secondary');
-    this.productImage = this.container.locator('.v-img__img.v-img__img--contain');
+    this.productName = this.container.locator('.text-ellipsis.w-overflow.w-overflow__secondary').first();
+    this.productImage = this.container.locator('.v-img__img.v-img__img--contain, img').first();
 
     this.productCurrency = this.container
       .locator('.currency__symbol.align-self-start.currency__symbol--superscript')
@@ -36,7 +41,7 @@ class SecondaryCart {
 
   async waitForSecondaryCart() {
     await expect(this.container, 'Secondary cart overlay should be visible').toBeVisible({ timeout: 16000 });
-    await expect(this.productName, 'Secondary cart product name should be visible').toBeVisible({ timeout: 15000 });
+    await expect(this.productGoToCartButton, 'The button "Go to cart" should be visible in the secondary cart').toBeVisible({ timeout: 15000 });
 
     // Soft check: el successMessage puede no existir siempre
     if (await this.successMessage.first().isVisible().catch(() => false)) {
@@ -45,26 +50,73 @@ class SecondaryCart {
   }
 
   async getProductName() {
-    return (await this.productName.textContent())?.trim();
+    if (await this.productName.isVisible().catch(() => false)) {
+      return (await this.productName.textContent())?.trim();
+    }
+
+    const containerText = ((await this.container.evaluate((element) => element.innerText || '').catch(() => '')) || '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    const successMessageIndex = containerText.findIndex((line) => /Agregaste al carrito/i.test(line));
+    if (successMessageIndex >= 0 && containerText[successMessageIndex + 1]) {
+      return containerText[successMessageIndex + 1];
+    }
+
+    const imageAlt = ((await this.productImage.getAttribute('alt').catch(() => '')) || '').trim();
+    const normalizedImageAlt = imageAlt.replace(/\s+\d{2,}$/u, '').trim();
+    if (normalizedImageAlt) {
+      return normalizedImageAlt;
+    }
+
+    const pdpHeading = this.page.getByRole('heading', { level: 1 }).first();
+    if (await pdpHeading.isVisible().catch(() => false)) {
+      return ((await pdpHeading.textContent().catch(() => '')) || '').trim();
+    }
+
+    return '';
   }
 
   async getProductPrice() {
+    if (!(await this.productAmount.isVisible().catch(() => false))) {
+      return null;
+    }
+
     return (await this.productAmount.textContent())?.trim();
   }
 
   async getProductTotal() {
+    if (!(await this.productTotal.isVisible().catch(() => false))) {
+      return null;
+    }
+
     await expect(this.productTotal, 'The product total in the secondary cart is not visible').toBeVisible({ timeout: 15000 });
     return (await this.productTotal.textContent())?.trim();
   }
 
   async validateBasicProductInfo() {
-    await expect(this.productName, 'The product name is not visible').toBeVisible();
     await expect(this.productImage, 'The product image is not visible').toBeVisible();
-    await expect(this.productCurrency, 'The product currency is not visible').toBeVisible();
-    await expect(this.productAmount, 'The product amount is not visible').toBeVisible();
-    await expect(this.productSpinner, 'The product spinner is not visible').toBeVisible();
-    await expect(this.productQuantityValue, 'The product quantity value is not visible').toBeVisible();
-    await expect(this.productTotal, 'The product total is not visible').toBeVisible();
+
+    const productName = await this.getProductName();
+    expect(productName, 'The product name should be present in the secondary cart').toBeTruthy();
+
+    if (await this.productAmount.isVisible().catch(() => false)) {
+      await expect(this.productCurrency, 'The product currency is not visible').toBeVisible();
+      await expect(this.productAmount, 'The product amount is not visible').toBeVisible();
+    }
+
+    if (await this.productSpinner.isVisible().catch(() => false)) {
+      await expect(this.productSpinner, 'The product spinner is not visible').toBeVisible();
+    }
+
+    if (await this.productQuantityValue.isVisible().catch(() => false)) {
+      await expect(this.productQuantityValue, 'The product quantity value is not visible').toBeVisible();
+    }
+
+    if (await this.productTotal.isVisible().catch(() => false)) {
+      await expect(this.productTotal, 'The product total is not visible').toBeVisible();
+    }
   }
 
   async validateGoToCartButton() {

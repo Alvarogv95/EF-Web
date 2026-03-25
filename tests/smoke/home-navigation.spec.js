@@ -1,0 +1,21 @@
+const { test, expect } = require('@playwright/test');
+const { HomePage } = require('../../pages/home.page');
+
+const criticalHomeCategories = [
+  { name: 'Cumpleaños', href: '/todo-cumpleanos?mc=14', expectedPath: /\/todo-cumpleanos/ },
+  { name: 'Flores y plantas', href: '/todas-las-flores?mc=5', expectedPath: /\/todas-las-flores/ },
+  { name: 'Regalos', href: '/todos-los-regalos?mc=6', expectedPath: /\/todos-los-regalos/ },
+];
+
+for (const category of criticalHomeCategories) {
+  test(`@smoke Home routes "${category.name}" to its listing page`, async ({ page }) => {
+    const home = new HomePage(page);
+    const listingProductName = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular').first();
+
+    await home.goto();
+    await home.goToCategory(category.name, category.href);
+
+    await expect(page, `The category "${category.name}" did not open the expected listing page`).toHaveURL(category.expectedPath);
+    await expect(listingProductName, `The listing page for "${category.name}" did not render any products`).toBeVisible({ timeout: 15000 });
+  });
+}

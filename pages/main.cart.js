@@ -13,10 +13,13 @@ class MainCart {
         this.titleShoppingCart = page.getByText(/^Carrito$/); // text shopping cart
         this.cartProductName = this.containerItem.locator('p').first()
         this.cartProductImage = this.containerItem.locator('img').first()
-        this.cartproductCurrency = this.containerItem.locator('.currency__symbol').first()
-        this.cartproductAmount = this.containerItem.locator('.currency__integer').first()
-        this.cartProductSpinner = this.containerItem.locator('input[inputmode="numeric"]')
-        this.cartDeleteIcon = this.containerItem.locator('.actions-container.actions-container__primary').first()
+        this.cartProductCurrency = this.containerItem.locator('.currency__symbol').first()
+        this.cartProductAmount = this.containerItem.locator('.currency__container').first()
+        this.cartQuantityContainer = this.containerItem.locator('.quantity-input-field-container').first()
+        this.cartProductSpinner = this.cartQuantityContainer.locator('input[inputmode="numeric"]').first()
+        this.cartDecreaseButton = this.cartQuantityContainer.getByRole('button').filter({ hasText: '-' }).first()
+        this.cartIncreaseButton = this.cartQuantityContainer.getByRole('button').filter({ hasText: '+' }).first()
+        this.cartDeleteIcon = page.getByTestId('remove-product-button').first()
 
         // Locators right side
         this.cartSendTo = page.getByText(/^Enviar a:$/)
@@ -27,11 +30,13 @@ class MainCart {
         // Locators order summary
         this.orderSummaryTitle = page.getByText(/^Resumen del pedido$/)
         this.cartSubtotal = page.getByText(/^Subtotal$/)
-        this.cartSubtotalAmount = page.getByTestId('order-subtotal').locator('.currency__integer')
-        this.cartTotalAmount = page.getByTestId('order-total').locator('.currency__integer')
+        this.cartSubtotalAmount = page.getByTestId('order-subtotal')
+        this.cartTotalAmount = page.getByTestId('order-total')
 
         // Locators buttons
         this.cartProceedToCheckoutButton = page.getByRole('button', { name: /continuar con la compra/i })
+        this.cartEmptyTitle = page.getByText(/^Tu carrito está vacío$/)
+        this.cartEmptyDescription = page.getByText(/Ll[ée]nalo de flores, postres, globos, plantas, perfumes, vinos/i)
 
     } // end constructor
 
@@ -43,9 +48,11 @@ class MainCart {
         await expect(this.cartProductName, 'The product name in the cart is empty').not.toBeEmpty();
 
         await expect(this.cartProductImage, 'The product image in the cart is not visible').toBeVisible( { timeout: 3000});
-        await expect(this.cartproductCurrency, 'The product currency in the cart is not visible').toBeVisible( { timeout: 3000});
-        await expect(this.cartproductAmount, 'The product amount in the cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartProductCurrency, 'The product currency in the cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartProductAmount, 'The product amount in the cart is not visible').toBeVisible( { timeout: 3000});
         await expect(this.cartProductSpinner, 'The product spinner in the cart is not visible').toBeVisible( { timeout: 3000});
+        await expect(this.cartIncreaseButton, 'The increase quantity button is not visible').toBeVisible({ timeout: 3000 });
+        await expect(this.cartDecreaseButton, 'The decrease quantity button is not visible').toBeVisible({ timeout: 3000 });
     }
 
     async validateSendToInfo() {
@@ -67,10 +74,55 @@ class MainCart {
         await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });
     }
 
+    async validateEmptyCartState() {
+        await expect(this.titleShoppingCart, 'The shopping cart title should remain visible on the empty state').toBeVisible({ timeout: 10000 });
+        await expect(this.containerItem, 'There should be no product rows left in the shopping cart').toHaveCount(0, { timeout: 15000 });
+        await expect(this.cartEmptyTitle, 'The empty cart title is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.cartEmptyDescription, 'The empty cart description is not visible').toBeVisible({ timeout: 10000 });
+    }
+
     async deleteProduct() {
         await expect(this.cartDeleteIcon, 'The delete icon in the main cart is not visible').toBeVisible({ timeout: 15000 });
         await expect(this.cartDeleteIcon, 'The delete icon in the main cart is not enabled').toBeEnabled({ timeout: 15000 });
         await this.cartDeleteIcon.click();
+    }
+
+    async clearCartIfPresent(maxItems = 10) {
+        for (let index = 0; index < maxItems; index++) {
+            const deleteButtonVisible = await this.cartDeleteIcon.isVisible().catch(() => false);
+            if (!deleteButtonVisible) {
+                return;
+            }
+
+            await this.deleteProduct();
+            await this.page.waitForTimeout(800);
+        }
+    }
+
+    async increaseQuantity() {
+        const initialQuantity = await this.getCartQuantity()
+        const initialTotal = await this.getCartTotal()
+
+        await expect(this.cartIncreaseButton, 'The increase quantity button is not visible').toBeVisible({ timeout: 15000 });
+        await expect(this.cartIncreaseButton, 'The increase quantity button is not enabled').toBeEnabled({ timeout: 15000 });
+        await this.cartIncreaseButton.click()
+
+        await this.page.waitForFunction(
+            ({ initialQuantity, initialTotal }) => {
+                const quantityInput = document.querySelector('[test-id="shopping-cart-item"] input[inputmode="numeric"]')
+                const totalParts = Array.from(document.querySelectorAll('[test-id="order-total"] .currency__integer'))
+                    .map((element) => element.textContent?.trim() || '')
+                    .join('')
+
+                return Boolean(
+                    quantityInput &&
+                    totalParts &&
+                    (Number(quantityInput.value) !== initialQuantity || totalParts !== initialTotal)
+                )
+            },
+            { initialQuantity, initialTotal },
+            { timeout: 15000 }
+        )
     }
 
     async goToCheckout(){
@@ -100,13 +152,24 @@ class MainCart {
     }
 
 
+    async getCurrencyAmount(locator) {
+        const currencyIntegerLocator = locator.locator('.currency__integer')
+        await expect(currencyIntegerLocator.first(), 'The currency amount is not visible yet').toBeVisible({ timeout: 15000 })
+        const currencyIntegerParts = await currencyIntegerLocator.allTextContents()
+        return currencyIntegerParts.join('').replace(/\s+/g, '')
+    }
+
     // left side 
     async getCartProductName() {
         return (await this.cartProductName.textContent())?.trim();
     }
 
     async getCartProductAmount() {
-        return (await this.cartproductAmount.textContent())?.trim();
+        return this.getCurrencyAmount(this.cartProductAmount);
+    }
+
+    async getCartQuantity() {
+        return Number(await this.cartProductSpinner.inputValue());
     }
 
     // right side 
@@ -119,8 +182,12 @@ class MainCart {
     }
 
     // order summary
+    async getCartSubtotal() {
+        return this.getCurrencyAmount(this.cartSubtotalAmount);
+    }
+
     async getCartTotal() {
-         return (await this.cartTotalAmount.textContent())?.trim();
+         return this.getCurrencyAmount(this.cartTotalAmount);
     }
 
 } // end class 
