@@ -127,8 +127,12 @@ class MainCart {
 
     async goToCheckout(){
         await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 3000 });
-        await this.cartProceedToCheckoutButton.click()
+        await this.cartProceedToCheckoutButton.click();
+
         const dateDialog = this.page.getByRole('dialog').filter({ hasText: /¿Cuándo lo entregamos\?/i }).first();
+
+        // Esperar a que el dialogo aparezca si va a aparecer (race condition fix)
+        await dateDialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
         const deliveryDateRequired = await dateDialog.isVisible().catch(() => false);
 
         if (deliveryDateRequired) {
@@ -138,17 +142,12 @@ class MainCart {
                 throw new Error('Checkout was blocked by the delivery date modal, and no valid delivery date could be selected.');
             }
 
+            await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled after date selection').toBeEnabled({ timeout: 5000 });
             await this.cartProceedToCheckoutButton.click();
         }
 
-        console.log('"Continue with purchase" button clicked')
-        await this.page.waitForLoadState('networkidle').catch(() => {})
-
-        if (!/checkout/.test(this.page.url())) {
-            throw new Error(
-                `Checkout is still blocked in QA storefront. After selecting a valid delivery date, clicking "Continuar con la compra" kept the browser at ${this.page.url()}.`
-            );
-        }
+        console.log('"Continue with purchase" button clicked');
+        await this.page.waitForURL(/checkout/, { timeout: 15000 });
     }
 
 
