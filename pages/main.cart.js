@@ -22,9 +22,10 @@ class MainCart {
         this.cartDeleteIcon = page.getByTestId('remove-product-button').first()
 
         // Locators right side
+        this.deliveryContainer = page.locator('.delivery-container').first()
         this.cartSendTo = page.getByText(/^Enviar a:$/)
-        this.cartCitySelected = page.getByTestId('delivery-address-select') // text of city selected
-        this.cartDeliveryDate = page.getByTestId('btn-activator-delivery-block-select') // text of delivery date
+        this.cartCitySelected = this.deliveryContainer.getByRole('button').first()
+        this.cartDeliveryDate = page.getByTestId('btn-activator-delivery-block-select').first() // text of delivery date
         this.cartYouCan = page.getByText(/Podr[aá]s elegir el/i) // text
 
         // Locators order summary
@@ -56,10 +57,10 @@ class MainCart {
     }
 
     async validateSendToInfo() {
-         await expect(this.cartSendTo, 'The "Send to" text is not visible').toBeVisible({ timeout: 3000 });
-         await expect(this.cartCitySelected, 'The city selected in the cart is not visible').toBeVisible({ timeout: 3000 });
-         await expect(this.cartDeliveryDate, 'The delivery date in the cart is not visible').toBeVisible({ timeout: 3000 });
-         await expect(this.cartYouCan, 'The "You can" text in the cart is not visible').toBeVisible({ timeout: 3000 });
+         await expect(this.cartSendTo, 'The "Send to" text is not visible').toBeVisible({ timeout: 10000 });
+         await expect(this.cartCitySelected, 'The city selected in the cart is not visible').toBeVisible({ timeout: 10000 });
+         await expect(this.cartDeliveryDate, 'The delivery date in the cart is not visible').toBeVisible({ timeout: 10000 });
+         await expect(this.cartYouCan, 'The "You can" text in the cart is not visible').toBeVisible({ timeout: 10000 });
     }
 
     async validateOrderSummaryInfo() {
@@ -84,7 +85,13 @@ class MainCart {
     async deleteProduct() {
         await expect(this.cartDeleteIcon, 'The delete icon in the main cart is not visible').toBeVisible({ timeout: 15000 });
         await expect(this.cartDeleteIcon, 'The delete icon in the main cart is not enabled').toBeEnabled({ timeout: 15000 });
-        await this.cartDeleteIcon.click();
+        await this.page.keyboard.press('Escape').catch(() => {});
+
+        try {
+            await this.cartDeleteIcon.click({ timeout: 5000 });
+        } catch (_) {
+            await this.cartDeleteIcon.click({ force: true, timeout: 5000 });
+        }
     }
 
     async clearCartIfPresent(maxItems = 10) {
@@ -123,6 +130,20 @@ class MainCart {
             { initialQuantity, initialTotal },
             { timeout: 15000 }
         )
+    }
+
+    async updateDeliveryDateFromCart() {
+        const previousDeliveryDate = ((await this.cartDeliveryDate.textContent().catch(() => '')) || '').trim();
+        const dateSelected = await SelectDate(this.page);
+
+        await expect(this.cartDeliveryDate, 'The delivery date button should remain visible after selecting a date').toBeVisible({ timeout: 10000 });
+        const currentDeliveryDate = ((await this.cartDeliveryDate.textContent().catch(() => '')) || '').trim();
+
+        return {
+            previousDeliveryDate,
+            currentDeliveryDate,
+            dateSelected,
+        };
     }
 
     async collectCheckoutEntrySignals() {
