@@ -50,6 +50,15 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps
 
+      - name: Verify secrets availability
+        shell: bash
+        env:
+          EF_USER: ${{ secrets.EF_USER }}
+          EF_PASS: ${{ secrets.EF_PASS }}
+        run: |
+          [ -n "$EF_USER" ] && echo "✅ EF_USER is set" || echo "❌ EF_USER is NOT set — check repository secrets"
+          [ -n "$EF_PASS" ] && echo "✅ EF_PASS is set" || echo "❌ EF_PASS is NOT set — check repository secrets"
+
       - name: Run Regression Tests (folder)
         shell: bash
         env:
