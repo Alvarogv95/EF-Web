@@ -129,17 +129,21 @@ class MainCart {
         await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled').toBeEnabled({ timeout: 5000 });
 
         const relevantNetworkResponses = [];
+        const allNetworkResponses = [];
+
         const responseListener = (response) => {
             const url = response.url();
-            if (!/shopping-cart|checkout|shipping|delivery|payment/i.test(url)) {
-                return;
-            }
-
-            relevantNetworkResponses.push({
+            const entry = {
                 url,
                 status: response.status(),
                 method: response.request().method(),
-            });
+            };
+
+            allNetworkResponses.push(entry);
+
+            if (/shopping-cart|checkout|shipping|delivery|payment/i.test(url)) {
+                relevantNetworkResponses.push(entry);
+            }
         };
 
         this.page.on('response', responseListener);
@@ -157,16 +161,18 @@ class MainCart {
                 deliveryDateSelected = await SelectDate(this.page);
 
                 if (deliveryDateSelected) {
+                    // Esperar que el dialog cierre completamente antes del segundo click
+                    await dateDialog.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
                     await expect(this.cartProceedToCheckoutButton, 'The "Continue with purchase" button is not enabled after date selection').toBeEnabled({ timeout: 5000 });
+                    // Registrar el listener ANTES del click para no perder navegaciones rápidas
+                    const checkoutNav = this.page.waitForURL(/\/checkout/, { timeout: 15000 }).catch(() => null);
                     await this.cartProceedToCheckoutButton.click();
+                    await checkoutNav;
                 }
             }
 
-            await Promise.race([
-                this.page.waitForURL(/\/checkout/, { timeout: 12000 }).catch(() => {}),
-                this.page.waitForLoadState('networkidle').catch(() => {}),
-                this.page.waitForTimeout(4000),
-            ]);
+            // Dar una última oportunidad a cualquier navegación todavía en curso
+            await this.page.waitForURL(/\/checkout/, { timeout: 5000 }).catch(() => {});
         } finally {
             this.page.off('response', responseListener);
         }
@@ -183,6 +189,7 @@ class MainCart {
             deliveryDateSelected,
             hasSuccessfulRelevantResponse,
             relevantNetworkResponses,
+            allNetworkResponses,
         };
     }
 
