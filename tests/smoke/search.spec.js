@@ -83,8 +83,10 @@ test.describe('Product Search', () => {
         const search = new Search(page);
         let autocompleteAvailable = false;
 
-        await test.step('navigate to home and dismiss overlays', async () => {
+        await test.step('navigate to home and select delivery location', async () => {
             await home.goto();
+            await home.selectLocation('Nuevo León', 'Monterrey');
+            console.log('   Location set: Nuevo León > Monterrey');
         });
 
         let expectedProductName;
@@ -98,19 +100,49 @@ test.describe('Product Search', () => {
             await search.validateAutocompleteVisible();
             expectedProductName = await search.clickFirstProductSuggestion();
             console.log(`   Clicked on suggestion: "${expectedProductName}"`);
+        });
+
+        await test.step('handle delivery dialog and navigate to PDP', async () => {
+            // Al hacer clic en una sugerencia, aparece un diálogo modal
+            // "¿A dónde quieres enviar?" — hay que seleccionar estado/ciudad dentro del diálogo
+            const dialog = page.locator('.v-dialog:visible');
+            const dialogAppeared = await dialog
+                .waitFor({ state: 'visible', timeout: 5000 })
+                .then(() => true)
+                .catch(() => false);
+
+            if (dialogAppeared) {
+                console.log('   Delivery dialog appeared, filling state and city...');
+                const dialogState = dialog.getByTestId('input-state');
+                const dialogCity = dialog.getByTestId('input-city');
+
+                await dialogState.click();
+                const stateOverlay = page.locator('.v-overlay__content:visible').last();
+                const stateOption = stateOverlay.locator('.v-list-item-title').filter({ hasText: 'Nuevo León' }).first();
+                await stateOption.waitFor({ state: 'visible', timeout: 10000 });
+                await stateOption.click();
+
+                await dialogCity.click();
+                const cityOverlay = page.locator('.v-overlay__content:visible').last();
+                const cityOption = cityOverlay.locator('.v-list-item-title').filter({ hasText: 'Monterrey' }).first();
+                await cityOption.waitFor({ state: 'visible', timeout: 10000 });
+                await cityOption.click();
+
+                const viewGiftsBtn = dialog.getByRole('button', { name: /ver regalos/i });
+                await viewGiftsBtn.click();
+                console.log('   Clicked "Ver regalos" in dialog.');
+            }
 
             const navigatedToPdp = await page
-                .waitForURL(/\/florerias-[^/]+\/[^/]+\/[^/?#]+/, { timeout: 10000 })
+                .waitForURL(/\/florerias-[^/]+\/[^/]+\/[^/?#]+/, { timeout: 15000 })
                 .then(() => true)
                 .catch(() => false);
 
             test.skip(
                 !navigatedToPdp,
-                'Autocomplete suggestion click did not open PDP in this QA run.'
+                `Autocomplete suggestion click did not open PDP. Current URL: ${page.url()}`
             );
-        });
 
-        await test.step('validate PDP loaded with product name', async () => {
             const productName = page.locator('.title-xs-semibold.text-ellipsis.text-black-primary');
             await expect(productName, 'The PDP product name should be visible').toBeVisible({ timeout: 15000 });
             const name = await productName.textContent();

@@ -41,8 +41,12 @@ class Search {
         await this.searchInput.fill('');
         await this.searchInput.pressSequentially(term, { delay: 80 });
 
-        const appeared = await this.resultsContainer
-            .waitFor({ state: 'visible', timeout: 10000 })
+        // Esperar a que aparezca al menos una sugerencia real (categoría o producto),
+        // no solo el contenedor con el spinner "Buscando..."
+        const appeared = await Promise.race([
+            this.categorySuggestions.first().waitFor({ state: 'visible', timeout: 15000 }),
+            this.productSuggestions.first().waitFor({ state: 'visible', timeout: 15000 }),
+        ])
             .then(() => true)
             .catch(() => false);
 
