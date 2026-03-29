@@ -22,7 +22,9 @@ class Search {
         // Página de resultados
         this.resultsCount = page.getByText(/^\d+ productos?$/);
         this.sortDropdown = page.getByText(/Ordenar por:/i);
+        this.sortButton = page.getByRole('button', { name: /Ordenar por:/i }).first();
         this.priceFilter = page.getByText(/^Precio$/).first();
+        this.listingCards = page.locator('.d-flex.flex-column.ga-0.ga-md-1');
         this.productCards = page.locator('.v-img__img.v-img__img--cover:not(.v-img__img--preload)');
         this.resultProductNames = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular');
     }
@@ -93,7 +95,12 @@ class Search {
     }
 
     async validateSortAndFilterControls() {
-        await expect(this.sortDropdown, 'El dropdown de ordenamiento no es visible').toBeVisible({ timeout: 5000 });
+        const sortControlVisible = await this.sortButton.isVisible().catch(() => false);
+        if (sortControlVisible) {
+            await expect(this.sortButton, 'El dropdown de ordenamiento no es visible').toBeVisible({ timeout: 5000 });
+        } else {
+            await expect(this.sortDropdown, 'El dropdown de ordenamiento no es visible').toBeVisible({ timeout: 5000 });
+        }
         await expect(this.priceFilter, 'El filtro de precio no es visible').toBeVisible({ timeout: 5000 });
     }
 
@@ -108,6 +115,109 @@ class Search {
             ).toContain(term.toLowerCase());
             console.log(`   ✅ "${name}" contiene "${term}"`);
         }
+    }
+
+    async collectListingSnapshot(maxToCheck = 8) {
+        return this.listingCards.evaluateAll((cards, limit) => {
+            function parseCardPrice(card) {
+                const productPriceContainer =
+                    card.querySelector('.currency__container.title-xs-semibold') ||
+                    card.querySelector('.currency__container.text-red') ||
+                    card.querySelector('.currency__container:not(.text-decoration-line-through)');
+
+                if (!productPriceContainer) {
+                    return null;
+                }
+
+                const integerParts = Array.from(productPriceContainer.querySelectorAll('.currency__integer'))
+                    .map((node) => (node.textContent || '').trim())
+                    .filter(Boolean);
+
+                if (integerParts.length === 0) {
+                    return null;
+                }
+
+                const parsed = Number(integerParts.join('').replace(/[^0-9]/g, ''));
+                return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+            }
+
+            const snapshot = [];
+            for (const card of cards) {
+                const name = (card.querySelector('.text-black-primary.text-truncate.text-ellipsis.body-1-regular')?.textContent || '').trim();
+                const price = parseCardPrice(card);
+                if (!name || !price) {
+                    continue;
+                }
+
+                snapshot.push({ name, price });
+                if (snapshot.length >= limit) {
+                    break;
+                }
+            }
+
+            return snapshot;
+        }, maxToCheck);
+    }
+
+    async getTopListingPrices(maxToCheck = 8) {
+        const snapshot = await this.collectListingSnapshot(maxToCheck);
+        return snapshot.map((item) => item.price);
+    }
+
+    async getTopListingNames(maxToCheck = 8) {
+        const snapshot = await this.collectListingSnapshot(maxToCheck);
+        return snapshot.map((item) => item.name);
+    }
+
+    async applySortOption(optionLabel) {
+        const trigger = (await this.sortButton.isVisible().catch(() => false)) ? this.sortButton : this.sortDropdown;
+        await trigger.click();
+
+        const overlay = this.page.locator('.v-overlay__content:visible').last();
+        const option = overlay.getByRole('button', { name: new RegExp(optionLabel, 'i') }).first();
+        await expect(option, `No se encontró la opción de ordenamiento "${optionLabel}"`).toBeVisible({ timeout: 10000 });
+        await option.click();
+
+        await this.page.waitForLoadState('networkidle').catch(() => {});
+        await this.page.waitForTimeout(1200);
+    }
+
+    async applyPriceFilterOption(optionLabel) {
+        await this.priceFilter.click();
+
+        const overlay = this.page.locator('.v-overlay__content:visible').last();
+        const option = overlay.getByText(new RegExp(optionLabel, 'i')).first();
+        await expect(option, `No se encontró la opción de precio "${optionLabel}"`).toBeVisible({ timeout: 10000 });
+        await option.click();
+
+        await this.page.waitForLoadState('networkidle').catch(() => {});
+        await this.page.waitForTimeout(1200);
+    }
+
+    async validatePricesSorted(order = 'asc', maxToCheck = 8) {
+        const prices = await this.getTopListingPrices(maxToCheck);
+        expect(prices.length, 'No se encontraron suficientes precios visibles para validar ordenamiento').toBeGreaterThan(2);
+
+        for (let i = 1; i < prices.length; i++) {
+            if (order === 'asc') {
+                expect(prices[i], `La secuencia no está en ascendente en posición ${i}: ${prices.join(', ')}`).toBeGreaterThanOrEqual(prices[i - 1]);
+            } else {
+                expect(prices[i], `La secuencia no está en descendente en posición ${i}: ${prices.join(', ')}`).toBeLessThanOrEqual(prices[i - 1]);
+            }
+        }
+
+        return prices;
+    }
+
+    async validateAllVisiblePricesAreAtMost(maxPrice, maxToCheck = 8) {
+        const prices = await this.getTopListingPrices(maxToCheck);
+        expect(prices.length, 'No se encontraron precios visibles para validar filtro').toBeGreaterThan(0);
+
+        for (const price of prices) {
+            expect(price, `El filtro de precio no se aplicó correctamente (precio encontrado: ${price}, límite: ${maxPrice})`).toBeLessThanOrEqual(maxPrice);
+        }
+
+        return prices;
     }
 }
 

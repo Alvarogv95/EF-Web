@@ -151,4 +151,53 @@ test.describe('Product Search', () => {
         });
     });
 
+    // Spec 4: Listing resiliente.
+    // Valida que "Ordenar por" y "Precio" realmente cambien el contenido del listing
+    // (no solo que los controles sean visibles).
+    test('@smoke listing should react to sort and price filter controls', async ({ page }) => {
+        test.setTimeout(90000);
+        const search = new Search(page);
+
+        await test.step('open base listing and validate controls', async () => {
+            await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
+            await search.validateResultsPageLoaded();
+            await search.validateSortAndFilterControls();
+        });
+
+        const baselineNames = await test.step('collect baseline listing snapshot', async () => {
+            const names = await search.getTopListingNames(8);
+            expect(names.length, 'The listing should show visible products before applying sort/filter').toBeGreaterThan(3);
+            return names;
+        });
+
+        const ascPrices = await test.step('sort by lower to higher price and validate order', async () => {
+            await search.applySortOption('Menor a mayor');
+            const prices = await search.validatePricesSorted('asc', 8);
+            console.log(`   Asc prices: ${prices.join(', ')}`);
+            return prices;
+        });
+
+        const descPrices = await test.step('sort by higher to lower price and validate order', async () => {
+            await search.applySortOption('Mayor a menor');
+            const prices = await search.validatePricesSorted('desc', 8);
+            console.log(`   Desc prices: ${prices.join(', ')}`);
+            return prices;
+        });
+
+        await test.step('validate listing order changed after sort operations', async () => {
+            const namesAfterSort = await search.getTopListingNames(8);
+            const orderChanged = namesAfterSort.join(' | ') !== baselineNames.join(' | ');
+            expect(orderChanged, 'Sorting should change the order of products in listing').toBeTruthy();
+
+            const sortChangedPricePattern = ascPrices.join(',') !== descPrices.join(',');
+            expect(sortChangedPricePattern, 'Ascending and descending sort should produce different visible price sequences').toBeTruthy();
+        });
+
+        await test.step('apply "Menor $399" price filter and validate prices', async () => {
+            await search.applyPriceFilterOption('Menor \\$399');
+            const filteredPrices = await search.validateAllVisiblePricesAreAtMost(399, 8);
+            console.log(`   Filtered prices <= 399: ${filteredPrices.join(', ')}`);
+        });
+    });
+
 });
