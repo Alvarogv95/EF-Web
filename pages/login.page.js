@@ -28,6 +28,20 @@ class LoginPage {
         '#wzrk-cancel, #wzrk-close, #wzrk_wrapper button:has-text("Quizá después"), #wzrk_wrapper button:has-text("No gracias"), #wzrk_wrapper [aria-label*="cerrar" i], #wzrk_wrapper [aria-label*="close" i]'
       )
       .first();
+
+    // --- Recuperación de contraseña ---
+    // Link "¿Olvidaste tu contraseña?" dentro del formulario de login (es un SPAN, no un link).
+    this.forgotPasswordLink = page.getByText(/olvidaste tu contrase[ñn]a/i).first();
+    // Dialog de "Restablecer contraseña" que aparece tras hacer click en el link anterior.
+    this.resetPasswordDialog = page.getByRole('dialog').filter({ hasText: /restablecer contrase[ñn]a/i });
+    // Input de email dentro del dialog de restablecer (único textbox en ese dialog).
+    this.resetEmailInput = this.resetPasswordDialog.getByRole('textbox').first();
+    // Botón para enviar el enlace de recuperación.
+    this.sendResetLinkBtn = this.resetPasswordDialog.getByRole('button', { name: /enviar enlace/i });
+    // Dialog de error "No encontramos este correo" (aparece para email no registrado,
+    // tanto en login como en recuperación de contraseña).
+    this.emailNotFoundDialog = page.getByRole('dialog').filter({ hasText: /no encontramos este correo/i });
+    this.retryBtn = page.getByRole('button', { name: /Intentar de nuevo/i });
   }
 
   async dismissBlockingOverlays() {
