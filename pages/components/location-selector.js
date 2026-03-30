@@ -28,7 +28,8 @@ class LocationSelector {
         this.dialog = page.locator('.v-dialog:visible');
         this.dialogStateInput = this.dialog.getByTestId('input-state');
         this.dialogCityInput = this.dialog.getByTestId('input-city');
-        this.dialogViewGiftsButton = this.dialog.getByRole('button', { name: /ver regalos/i });
+        // En catalogo el CTA suele ser "Ver regalos", pero en carrito aparece como "Confirmar".
+        this.dialogConfirmButton = this.dialog.getByRole('button', { name: /ver regalos|confirmar/i }).first();
 
         // Indicador de ciudad actual en la página (para validar qué ciudad está activa)
         this.currentCityIndicator = page
@@ -95,10 +96,10 @@ class LocationSelector {
 
         // Confirmar
         await expect(
-            this.dialogViewGiftsButton,
-            'El botón "Ver regalos" debería estar habilitado después de seleccionar estado y ciudad'
+            this.dialogConfirmButton,
+            'El boton de confirmacion del dialogo de ubicacion deberia estar habilitado despues de seleccionar estado y ciudad'
         ).toBeEnabled({ timeout: 5000 });
-        await this.dialogViewGiftsButton.click();
+        await this.dialogConfirmButton.click();
 
         console.log(`   ✅ Location selected in dialog: ${state} > ${city}`);
     }

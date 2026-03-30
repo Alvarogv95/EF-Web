@@ -236,15 +236,15 @@ async function SelectDate(page) {
         }
     }
 
-    if (!isInlineSelector) {
-        const confirmButton = container.getByRole('button', { name: /confirmar|aplicar|continuar|ver regalos/i }).first();
-        if (await confirmButton.isVisible().catch(() => false)) {
-            await expect(confirmButton, 'The confirmation button is not enabled').toBeEnabled({ timeout: 5000 });
-            await confirmButton.click({ force: true, timeout: 5000 });
-        }
+    let confirmationApplied = false;
+    const confirmButton = container.getByRole('button', { name: /confirmar|aplicar|continuar|ver regalos/i }).first();
+    if (await confirmButton.isVisible().catch(() => false)) {
+        await expect(confirmButton, 'The confirmation button is not enabled').toBeEnabled({ timeout: 5000 });
+        await confirmButton.click({ force: true, timeout: 5000 });
+        confirmationApplied = true;
     }
 
-    if (!isInlineSelector) {
+    if (!isInlineSelector || confirmationApplied) {
         await dateDialog.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     }
 
