@@ -79,7 +79,26 @@ class DetailsProducto {
                         await this.addToCartButton.click({ force: true, timeout: 5000 });
                         return;
                     } catch {
-                        // Continue retry loop with an additional scroll nudge.
+                        // Fallback when Playwright keeps reporting viewport issues on sticky/mobile layouts.
+                        const domClickWorked = await this.addToCartButton
+                            .dispatchEvent('click')
+                            .then(() => true)
+                            .catch(() => false);
+
+                        if (domClickWorked) {
+                            return;
+                        }
+
+                        const evaluateClickWorked = await this.addToCartButton
+                            .evaluate((node) => {
+                                node.click();
+                            })
+                            .then(() => true)
+                            .catch(() => false);
+
+                        if (evaluateClickWorked) {
+                            return;
+                        }
                     }
                 }
 

@@ -12,6 +12,31 @@ function normalizeText(value) {
     .toLowerCase();
 }
 
+function isNavigationInterruption(error) {
+  const message = String(error?.message || '').toLowerCase();
+  return (
+    message.includes('interrupted by another navigation') ||
+    message.includes('err_aborted') ||
+    message.includes('ns_binding_aborted') ||
+    message.includes('frame was detached')
+  );
+}
+
+async function safeGoto(page, targetUrl, attempts = 3) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
+      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      return;
+    } catch (error) {
+      if (!isNavigationInterruption(error) || attempt === attempts - 1) {
+        throw error;
+      }
+      await page.waitForTimeout(500);
+    }
+  }
+}
+
 async function openShoppingCart(page) {
   for (let attempt = 0; attempt < 3; attempt++) {
     await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 25000 }).catch(() => {});
@@ -98,7 +123,7 @@ test('@regression should keep shopping cart consistent across two tabs', async (
 
     let productNameInTabA = '';
     await test.step('add one product in tab A and keep cart reference', async () => {
-      await tabA.goto(catalogPath, { waitUntil: 'domcontentloaded' });
+      await safeGoto(tabA, catalogPath);
       await addFirstProductToCart(tabA);
       await secondaryCartA.waitForSecondaryCart();
       await secondaryCartA.goToCart();
