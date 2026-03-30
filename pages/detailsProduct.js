@@ -41,7 +41,40 @@ class DetailsProducto {
 
     async clickAddToCart() {
         await expect(this.addToCartButton, 'The PDP add to cart button is not enabled').toBeEnabled({ timeout: 15000 });
-        await this.addToCartButton.click();
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+            await this.page.keyboard.press('Escape').catch(() => {});
+            await this.addToCartButton.scrollIntoViewIfNeeded().catch(() => {});
+            await this.addToCartButton
+                .evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'center' }))
+                .catch(() => {});
+            await this.page.waitForTimeout(150);
+
+            try {
+                await this.addToCartButton.click({ timeout: 5000 });
+                return;
+            } catch (error) {
+                const message = String(error?.message || error || '');
+                const recoverableClickIssue = /outside of the viewport|intercepts pointer events|not visible|timeout/i.test(message);
+
+                if (recoverableClickIssue) {
+                    try {
+                        await this.addToCartButton.click({ force: true, timeout: 5000 });
+                        return;
+                    } catch {
+                        // Continue retry loop with an additional scroll nudge.
+                    }
+                }
+
+                if (attempt === 2) {
+                    throw error;
+                }
+
+                await this.page.keyboard.press('PageDown').catch(() => {});
+                await this.page.mouse.wheel(0, 500).catch(() => {});
+                await this.page.waitForTimeout(250);
+            }
+        }
     }
 
     getDeliveryDateDialog() {

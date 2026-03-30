@@ -247,7 +247,7 @@ class MainCart {
     };
   }
 
-  async collectCheckoutEntrySignals() {
+  async collectCheckoutEntrySignals({ resolveDateDialog = true } = {}) {
     await expect(this.cartProceedToCheckoutButton, 'The "Continuar con la compra" button is not enabled').toBeEnabled({ timeout: 5000 });
 
     const relevantNetworkResponses = [];
@@ -280,7 +280,11 @@ class MainCart {
 
       if (await dateDialog.isVisible().catch(() => false)) {
         dateDialogHandled = true;
-        deliveryDateSelected = await SelectDate(this.page);
+        if (!resolveDateDialog) {
+          deliveryDateSelected = false;
+        } else {
+          deliveryDateSelected = await SelectDate(this.page);
+        }
 
         if (deliveryDateSelected) {
           await dateDialog.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
@@ -296,14 +300,27 @@ class MainCart {
       this.page.off('response', responseListener);
     }
 
-    const navigatedToCheckout = /\/checkout/.test(this.page.url());
+    const checkoutTitle = this.page.getByText(/Proceso de compra|Checkout/i).first();
+    const checkoutPhoneStep = this.page.getByText(/Confirma tu tel[eé]fono|Your phone number/i).first();
+    const checkoutOrderSummary = this.page.getByText(/Resumen del pedido|Order Summary/i).first();
+    const checkoutTitleVisible = await checkoutTitle.isVisible().catch(() => false);
+    const checkoutPhoneStepVisible = await checkoutPhoneStep.isVisible().catch(() => false);
+    const checkoutOrderSummaryVisible = await checkoutOrderSummary.isVisible().catch(() => false);
+    const checkoutUiDetected =
+      checkoutTitleVisible && (checkoutPhoneStepVisible || checkoutOrderSummaryVisible);
+
+    const navigatedToCheckout = /\/checkout/.test(this.page.url()) || checkoutUiDetected;
     const hasSuccessfulRelevantResponse = relevantNetworkResponses.some(({ status }) => status >= 200 && status < 300);
-    const stayedInShoppingCart = /\/shoppingcart/.test(this.page.url());
+    const stayedInShoppingCart = /\/shoppingcart/.test(this.page.url()) && !checkoutUiDetected;
 
     return {
       navigatedToCheckout,
       stayedInShoppingCart,
       currentUrl: this.page.url(),
+      checkoutUiDetected,
+      checkoutTitleVisible,
+      checkoutPhoneStepVisible,
+      checkoutOrderSummaryVisible,
       dateDialogHandled,
       deliveryDateSelected,
       hasSuccessfulRelevantResponse,
