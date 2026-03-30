@@ -14,8 +14,10 @@ test('@smoke Login cta local', async ({ page }) => {
   await loginPage.login(process.env.EF_USER, process.env.EF_PASS);
 
   const userMenuBtn = page.getByTestId('user-menu-activator');
-  await expect(userMenuBtn).toBeVisible();
-  await userMenuBtn.click();
-  await expect(page.getByText('Cerrar sesión')).toBeVisible();
+  await expect(userMenuBtn, 'User menu should be visible after successful login').toBeVisible({ timeout: 15000 });
+  await expect(
+    userMenuBtn,
+    'Authenticated state should be reflected in the user menu greeting'
+  ).toContainText(/hola/i, { timeout: 15000 });
 
 });

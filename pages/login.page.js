@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const { catalogPath } = require('../helpers/routes.helper');
 class LoginPage {
   constructor(page) {
     this.page = page;
@@ -15,36 +16,120 @@ class LoginPage {
     this.logoutOption = page.getByRole('option', { name: /cerrar sesi[oó]n/i }).first();
     this.logoutTextOption = page.getByText(/^Cerrar sesión$/i).first();
     this.logoutEntry = page.locator('.v-overlay__content:visible').last().getByText(/cerrar sesi[oó]n/i).first();
+    this.notificationsDialog = page
+      .getByRole('dialog')
+      .filter({ hasText: /Activa las notificaciones/i })
+      .first();
+    this.notificationsDialogDismissBtn = this.notificationsDialog.getByRole('button', { name: /Quizá después/i }).first();
+    this.dismissNotificationsBtn = page.getByRole('button', { name: /Quizá después/i }).first();
+    this.cleverTapWrapper = page.locator('#wzrk_wrapper');
+    this.cleverTapDismissBtn = page
+      .locator(
+        '#wzrk-cancel, #wzrk-close, #wzrk_wrapper button:has-text("Quizá después"), #wzrk_wrapper button:has-text("No gracias"), #wzrk_wrapper [aria-label*="cerrar" i], #wzrk_wrapper [aria-label*="close" i]'
+      )
+      .first();
   }
 
-  async isUserMenuOpen(activator) {
-    const expanded = await activator.getAttribute('aria-expanded').catch(() => null);
-    if (expanded === 'true') {
-      return true;
+  async dismissBlockingOverlays() {
+    if (await this.notificationsDialog.isVisible().catch(() => false)) {
+      await this.notificationsDialogDismissBtn.click({ force: true }).catch(() => {});
+      await this.page.waitForTimeout(250);
     }
 
+    if (await this.dismissNotificationsBtn.isVisible().catch(() => false)) {
+      await this.dismissNotificationsBtn.click().catch(() => {});
+      await this.page.waitForTimeout(200);
+    }
+
+    if (await this.cleverTapWrapper.isVisible().catch(() => false)) {
+      if (await this.cleverTapDismissBtn.isVisible().catch(() => false)) {
+        await this.cleverTapDismissBtn.click().catch(() => {});
+      } else {
+        await this.page.keyboard.press('Escape').catch(() => {});
+      }
+
+      await this.page.waitForTimeout(200);
+    }
+  }
+
+  async hasVisibleSessionEntry() {
     return Boolean(
+      (await this.loginLink.isVisible().catch(() => false)) ||
       (await this.loginOption.isVisible().catch(() => false)) ||
-      (await this.logoutOption.isVisible().catch(() => false)) ||
+      (await this.loginTextOption.isVisible().catch(() => false)) ||
       (await this.loginLinkFallback.isVisible().catch(() => false)) ||
+      (await this.logoutOption.isVisible().catch(() => false)) ||
+      (await this.logoutTextOption.isVisible().catch(() => false)) ||
       (await this.logoutEntry.isVisible().catch(() => false))
     );
   }
 
+  async hasVisibleUserMenuActivator() {
+    return Boolean(
+      (await this.openMenuBtn.isVisible().catch(() => false)) ||
+      (await this.menuFallbackBtn.isVisible().catch(() => false))
+    );
+  }
+
+  async isErrorPageVisible() {
+    const notFoundVisible = await this.page.getByText(/Esta p[aá]gina no existe/i).first().isVisible().catch(() => false);
+    const badGatewayVisible = await this.page.getByRole('heading', { name: /502 Bad Gateway/i }).first().isVisible().catch(() => false);
+    return notFoundVisible || badGatewayVisible;
+  }
+
+  async recoverUserMenuContextIfNeeded() {
+    if (await this.hasVisibleUserMenuActivator()) {
+      return;
+    }
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const targetPath = attempt < 2 ? '/' : catalogPath;
+      await this.page.goto(targetPath, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+      await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      await this.dismissBlockingOverlays();
+
+      if (await this.hasVisibleUserMenuActivator()) {
+        return;
+      }
+
+      const onErrorPage = await this.isErrorPageVisible();
+      if (!onErrorPage) {
+        await this.page.waitForTimeout(300);
+      }
+    }
+  }
+
+  async isUserMenuOpen(activator) {
+    const entriesVisible = await this.hasVisibleSessionEntry();
+    if (entriesVisible) {
+      return true;
+    }
+
+    // Firefox can keep aria-expanded as "true" after navigation/logout even when
+    // the menu content is no longer rendered. We only trust the real visible entries.
+    const expanded = await activator.getAttribute('aria-expanded').catch(() => null);
+    return expanded === 'true' && (await this.hasVisibleSessionEntry());
+  }
+
   async openUserMenu() {
+    await this.dismissBlockingOverlays();
+    await this.recoverUserMenuContextIfNeeded();
+
     const preferredActivator = await this.openMenuBtn.isVisible().catch(() => false)
       ? this.openMenuBtn
       : this.menuFallbackBtn;
 
     await expect(preferredActivator, 'The user menu activator is not visible').toBeVisible({ timeout: 15000 });
     await expect(preferredActivator, 'The user menu activator is not enabled').toBeEnabled({ timeout: 15000 });
+    await this.dismissBlockingOverlays();
 
     if (await this.isUserMenuOpen(preferredActivator)) {
       return;
     }
 
-    for (let attempt = 0; attempt < 2; attempt++) {
-      await preferredActivator.click();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await this.dismissBlockingOverlays();
+      await preferredActivator.click({ timeout: 5000 });
       await this.page.waitForTimeout(250);
 
       if (await this.isUserMenuOpen(preferredActivator)) {
@@ -52,7 +137,11 @@ class LoginPage {
       }
     }
 
-    await preferredActivator.click();
+    await expect
+      .poll(async () => this.hasVisibleSessionEntry(), {
+        timeout: 5000,
+      })
+      .toBeTruthy();
   }
 
   async getLoginEntry() {
@@ -93,8 +182,40 @@ class LoginPage {
   async expectGuestSession() {
     await this.openUserMenu();
 
-    const loginEntry = await this.getLoginEntry();
+    let loginEntry = await this.getLoginEntry();
+    const loginVisible = await loginEntry.isVisible().catch(() => false);
+
+    if (!loginVisible) {
+      await this.page.keyboard.press('Escape').catch(() => {});
+      await this.openUserMenu();
+      loginEntry = await this.getLoginEntry();
+    }
+
     await expect(loginEntry, 'The login entry should be visible for a guest session').toBeVisible({ timeout: 10000 });
+    await this.page.keyboard.press('Escape').catch(() => {});
+  }
+
+  async expectAuthenticatedSession() {
+    await this.openUserMenu();
+
+    let logoutEntry = await this.getLogoutEntry();
+    let logoutVisible = await logoutEntry.isVisible().catch(() => false);
+
+    if (!logoutVisible) {
+      await this.page.keyboard.press('Escape').catch(() => {});
+      await this.dismissBlockingOverlays();
+      await this.openUserMenu();
+      logoutEntry = await this.getLogoutEntry();
+      logoutVisible = await logoutEntry.isVisible().catch(() => false);
+    }
+
+    if (!logoutVisible) {
+      await this.dismissBlockingOverlays();
+      await this.openUserMenu();
+      logoutEntry = await this.getLogoutEntry();
+    }
+
+    await expect(logoutEntry, 'The logout entry should be visible for an authenticated session').toBeVisible({ timeout: 10000 });
     await this.page.keyboard.press('Escape').catch(() => {});
   }
 

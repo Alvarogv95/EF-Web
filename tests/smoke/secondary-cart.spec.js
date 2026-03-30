@@ -4,6 +4,8 @@ const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { addFirstProductToCart, addSecondProductToCart } = require('../../helpers/catalog.helpers');
 const { catalogPath } = require('../../helpers/routes.helper');
 
+test.describe.configure({ timeout: 60000 });
+
 
 
 // UI validation

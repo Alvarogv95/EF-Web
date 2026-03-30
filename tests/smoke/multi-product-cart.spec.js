@@ -4,13 +4,37 @@ const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { addFirstProductToCart, addSecondProductToCart } = require('../../helpers/catalog.helpers');
 const { catalogPath } = require('../../helpers/routes.helper');
 
+async function openMainCart(page) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+
+        try {
+            await expect(page).toHaveURL(/\/shoppingcart/, { timeout: 7000 });
+            await expect(page.getByText(/^Carrito$/).first(), 'Main cart title should be visible after navigation').toBeVisible({ timeout: 7000 });
+            return;
+        } catch {
+            await page.waitForTimeout(500);
+        }
+    }
+
+    throw new Error(`Could not open shopping cart view after retries. Current URL: ${page.url()}`);
+}
+
 test.describe('Multi-product Cart', () => {
+    test.beforeEach(async ({ page }) => {
+        const mainCart = new MainCart(page);
+        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+        if (/\/shoppingcart/.test(page.url())) {
+            await mainCart.clearCartIfPresent().catch(() => {});
+        }
+        await page.goto(catalogPath, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    });
 
     // Spec 1: Agrega 2 productos distintos desde el catálogo, navega al carrito
     // y valida que ambos aparezcan como filas independientes con nombre, imagen,
     // precio y controles de cantidad visibles.
     test('@smoke should display two different products in the main cart', async ({ page }) => {
-        test.setTimeout(60000);
+        test.setTimeout(90000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
 
@@ -40,10 +64,16 @@ test.describe('Multi-product Cart', () => {
         });
 
         await test.step('navigate to main cart and validate 2 product rows', async () => {
-            await secondaryCart.goToCart();
+            // Navegación determinística a carrito principal para reducir flakes.
+            await openMainCart(page);
 
             const cartItems = page.getByTestId('shopping-cart-item');
-            await expect(cartItems.first(), 'First product row should be visible').toBeVisible({ timeout: 10000 });
+            await expect
+                .poll(() => cartItems.count(), {
+                    message: 'Cart should render exactly 2 product rows after adding two products',
+                    timeout: 15000,
+                })
+                .toBe(2);
 
             const itemCount = await cartItems.count();
             expect(itemCount, 'Cart should have exactly 2 product rows').toBe(2);
@@ -84,16 +114,18 @@ test.describe('Multi-product Cart', () => {
         });
 
         await test.step('cleanup: remove all products', async () => {
-            await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-            await mainCart.clearCartIfPresent();
-            console.log('   ✅ Cart cleaned up');
+            await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+            await mainCart.clearCartIfPresent().catch((error) => {
+                console.log(`   ⚠️ Cleanup warning: ${error.message}`);
+            });
+            console.log('   ✅ Cleanup step completed');
         });
     });
 
     // Spec 2: Agrega 2 productos, valida que la suma de los precios unitarios
     // individuales coincida con el subtotal del resumen de pedido.
     test('@smoke subtotal should equal sum of individual product prices', async ({ page }) => {
-        test.setTimeout(60000);
+        test.setTimeout(90000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
 
@@ -111,13 +143,18 @@ test.describe('Multi-product Cart', () => {
 
             await addSecondProductToCart(page);
             await secondaryCart.waitForSecondaryCart();
-            await secondaryCart.goToCart();
+            await openMainCart(page);
         });
 
         await test.step('sum individual prices and compare with subtotal', async () => {
             const cartItems = page.getByTestId('shopping-cart-item');
+            await expect
+                .poll(() => cartItems.count(), {
+                    message: 'Cart should have exactly 2 products before summing prices',
+                    timeout: 15000,
+                })
+                .toBe(2);
             const itemCount = await cartItems.count();
-            expect(itemCount, 'Should have at least 2 products').toBeGreaterThanOrEqual(2);
 
             let priceSum = 0;
             for (let i = 0; i < itemCount; i++) {
@@ -136,8 +173,10 @@ test.describe('Multi-product Cart', () => {
         });
 
         await test.step('cleanup', async () => {
-            await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-            await mainCart.clearCartIfPresent();
+            await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+            await mainCart.clearCartIfPresent().catch((error) => {
+                console.log(`   ⚠️ Cleanup warning: ${error.message}`);
+            });
         });
     });
 
@@ -145,7 +184,7 @@ test.describe('Multi-product Cart', () => {
     // se actualice correctamente mostrando solo 1 producto con su precio
     // reflejado en el subtotal.
     test('@smoke removing one product should update cart correctly', async ({ page }) => {
-        test.setTimeout(60000);
+        test.setTimeout(90000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
 
@@ -163,7 +202,7 @@ test.describe('Multi-product Cart', () => {
 
             await addSecondProductToCart(page);
             await secondaryCart.waitForSecondaryCart();
-            await secondaryCart.goToCart();
+            await openMainCart(page);
         });
 
         await test.step('verify 2 products then delete one', async () => {
@@ -188,8 +227,10 @@ test.describe('Multi-product Cart', () => {
         });
 
         await test.step('cleanup', async () => {
-            await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-            await mainCart.clearCartIfPresent();
+            await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+            await mainCart.clearCartIfPresent().catch((error) => {
+                console.log(`   ⚠️ Cleanup warning: ${error.message}`);
+            });
         });
     });
 

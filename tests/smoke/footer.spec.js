@@ -2,6 +2,33 @@ const { test, expect } = require('@playwright/test');
 const { Footer, FOOTER_INFO_LINKS, FOOTER_SOCIAL_LINKS } = require('../../pages/components/footer');
 const { catalogPath } = require('../../helpers/routes.helper');
 
+function isNavigationInterruption(error) {
+    const message = String(error?.message || error || '');
+    return /interrupted by another navigation|ERR_ABORTED|NS_BINDING_ABORTED|timeout/i.test(message);
+}
+
+async function gotoWithRetry(page, targetPath, attempts = 3) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+            await page.goto(targetPath, { waitUntil: 'domcontentloaded', timeout: 20000 });
+        } catch (error) {
+            if (!isNavigationInterruption(error) || attempt === attempts - 1) {
+                throw error;
+            }
+        }
+
+        if (targetPath === '/' || targetPath === '') {
+            if (/^https?:\/\/[^/]+\/?(?:\?.*)?$/i.test(page.url()) || page.url().includes('/?')) {
+                return;
+            }
+        } else if (page.url().includes(targetPath.replace(/^\//, ''))) {
+            return;
+        } else {
+            return;
+        }
+    }
+}
+
 test.describe('Footer', () => {
 
     // Spec 1: Valida que el footer sea visible en el catálogo y que sus 4 secciones
@@ -94,7 +121,7 @@ test.describe('Footer', () => {
         });
 
         await test.step('navigate to home and validate footer is also present', async () => {
-            await page.goto('/', { waitUntil: 'domcontentloaded' });
+            await gotoWithRetry(page, '/');
             await footer.scrollIntoView();
             await footer.validateVisible();
             await footer.validateCopyright();

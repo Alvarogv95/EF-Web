@@ -22,7 +22,7 @@ class CatalogFilters {
         this.priceButton = page.getByRole('button', { name: /^Precio$/ });
 
         // Conteo de productos
-        this.productCount = page.getByText(/^\d+ productos?$/);
+        this.productCount = page.getByText(/\d+\s+productos?/i).first();
 
         // Cards de productos en el listado
         this.productCards = page.locator('.v-img__img.v-img__img--cover:not(.v-img__img--preload)');
@@ -46,8 +46,14 @@ class CatalogFilters {
     }
 
     async getProductCount() {
-        const text = await this.productCount.textContent();
-        return parseInt(text, 10);
+        const text = await this.productCount.textContent({ timeout: 2000 }).catch(() => '');
+        const parsed = Number((text || '').match(/\d+/)?.[0] || NaN);
+        if (Number.isFinite(parsed)) {
+            return parsed;
+        }
+
+        // Fallback: si el contador no está disponible, al menos usamos cards renderizadas.
+        return this.page.locator('article').count().catch(() => 0);
     }
 
     // --- Ordenamiento ---
@@ -65,14 +71,47 @@ class CatalogFilters {
     }
 
     async selectSortOption(optionName) {
+        const previousFirstPrice = (await this.getFirstNPrices(1).catch(() => []))[0] ?? null;
         const btn = this.activeMenuCard.getByRole('button', { name: optionName });
         await btn.click();
-        // Esperar a que el menú se cierre y los productos se actualicen
-        await this.page.waitForTimeout(1500);
+        // Esperar a que el menú se cierre y los productos se actualicen.
+        // En QA el texto del botón puede actualizar antes del reordenamiento real.
+        await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+        if (previousFirstPrice !== null) {
+            await this.page.waitForFunction(
+                (prevPrice) => {
+                    const firstCard = document.querySelector('.d-flex.flex-column.ga-0.ga-md-1');
+                    if (!firstCard) return false;
+                    const priceContainer =
+                        firstCard.querySelector('.currency__container.title-xs-semibold') ||
+                        firstCard.querySelector('.currency__container:not(.text-decoration-line-through)');
+                    if (!priceContainer) return false;
+                    const parts = Array.from(priceContainer.querySelectorAll('.currency__integer'))
+                        .map((el) => (el.textContent || '').trim())
+                        .join('');
+                    const currentPrice = Number(parts.replace(/[^0-9]/g, ''));
+                    return Number.isFinite(currentPrice) && currentPrice > 0 && currentPrice !== prevPrice;
+                },
+                previousFirstPrice,
+                { timeout: 8000 }
+            ).catch(() => {});
+        }
+        await this.page.waitForTimeout(1000).catch(() => {});
     }
 
     async getSortButtonText() {
-        return (await this.sortButton.textContent())?.trim();
+        if (this.sortButton && (await this.sortButton.count().catch(() => 0)) > 0) {
+            const sortButtonText = ((await this.sortButton.first().textContent({ timeout: 2000 }).catch(() => '')) || '').trim();
+            if (sortButtonText) {
+                return sortButtonText;
+            }
+        }
+
+        if (this.sortDropdown && (await this.sortDropdown.count().catch(() => 0)) > 0) {
+            return ((await this.sortDropdown.first().textContent({ timeout: 2000 }).catch(() => '')) || '').trim();
+        }
+
+        return '';
     }
 
     // --- Filtro de precio ---
@@ -89,56 +128,109 @@ class CatalogFilters {
         }
     }
 
-    async selectPriceRange(rangeName) {
-        const label = this.activeMenuCard.locator('label').filter({ hasText: rangeName });
-        await label.click();
-        // Esperar a que el filtro se aplique
-        await this.page.waitForTimeout(2000);
+    async selectPriceRange(rangeName, { baseCount } = {}) {
+        let latestCount = await this.getProductCount();
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+            await this.openPriceFilter();
+            const label = this.activeMenuCard.locator('label').filter({ hasText: rangeName }).first();
+            const checkbox = this.activeMenuCard.locator(`input[aria-label="${rangeName}"]`).first();
+
+            await expect(label, `No se encontró el label para "${rangeName}"`).toBeVisible({ timeout: 5000 });
+            const currentlyChecked = await checkbox.isChecked().catch(() => false);
+            if (!currentlyChecked) {
+                await label.click({ force: true });
+            }
+
+            await this.page.keyboard.press('Escape').catch(() => {});
+            await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+
+            if (typeof baseCount !== 'number') {
+                await this.page.waitForTimeout(1000);
+                return null;
+            }
+
+            const updated = await this.waitForProductsToUpdate(baseCount);
+            latestCount = await this.getProductCount();
+            if (updated && latestCount < baseCount) {
+                return latestCount;
+            }
+
+            // Reintento: forzamos toggle (off -> on) para asegurar que el filtro se aplique.
+            await this.openPriceFilter();
+            const retryLabel = this.activeMenuCard.locator('label').filter({ hasText: rangeName }).first();
+            const retryCheckbox = this.activeMenuCard.locator(`input[aria-label="${rangeName}"]`).first();
+
+            if (await retryCheckbox.isChecked().catch(() => false)) {
+                await retryLabel.click({ force: true }).catch(() => {});
+                await this.page.waitForTimeout(250);
+            }
+
+            await retryLabel.click({ force: true }).catch(() => {});
+            await this.page.keyboard.press('Escape').catch(() => {});
+            await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+        }
+
+        latestCount = await this.getProductCount();
+        return latestCount;
     }
 
     // --- Helpers de productos ---
 
     async getFirstNPrices(n) {
-        // Cada product card tiene un .currency__container con múltiples .currency__integer.
-        // Excluir precios tachados (text-decoration-line-through) que son precios originales
-        // antes de descuento. Tomar solo el precio de venta (title-xs-semibold o sin tachado).
+        // Toma únicamente cards visibles del listing y su precio de venta.
         const prices = await this.page.evaluate((max) => {
-            const containers = document.querySelectorAll(
-                '.currency__container.title-xs-semibold, ' +
-                '.currency__container:not(.text-decoration-line-through)'
-            );
-            const seen = new Set();
             const result = [];
-            for (const c of containers) {
-                // Evitar duplicados del mismo producto (un producto puede tener precio normal y rojo)
-                const card = c.closest('.d-flex.flex-column.ga-0.ga-md-1');
-                if (!card || seen.has(card)) continue;
-                seen.add(card);
 
-                const integers = c.querySelectorAll('.currency__integer');
-                const priceStr = Array.from(integers).map(el => el.textContent?.trim()).join('');
-                const num = parseInt(priceStr.replace(/[^0-9]/g, ''), 10);
-                if (!isNaN(num) && num > 0) result.push(num);
-                if (result.length >= max) break;
+            const cards = Array.from(document.querySelectorAll('.d-flex.flex-column.ga-0.ga-md-1'));
+            for (const card of cards) {
+                const rect = card.getBoundingClientRect();
+                if (rect.width === 0 || rect.height === 0) {
+                    continue;
+                }
+
+                const nameNode = card.querySelector('.text-black-primary.text-truncate.text-ellipsis.body-1-regular');
+                const link = nameNode?.closest('a')?.getAttribute('href') || '';
+                if (!nameNode || !link) {
+                    continue;
+                }
+
+                const priceContainer =
+                    card.querySelector('.currency__container.title-xs-semibold') ||
+                    card.querySelector('.currency__container:not(.text-decoration-line-through)');
+                if (!priceContainer) {
+                    continue;
+                }
+
+                const integerParts = Array.from(priceContainer.querySelectorAll('.currency__integer'))
+                    .map((el) => (el.textContent || '').trim())
+                    .filter(Boolean);
+                if (integerParts.length === 0) {
+                    continue;
+                }
+
+                const numericPrice = Number(integerParts.join('').replace(/[^0-9]/g, ''));
+                if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+                    continue;
+                }
+
+                result.push(numericPrice);
+                if (result.length >= max) {
+                    break;
+                }
             }
+
             return result;
         }, n);
         return prices;
     }
 
     async waitForProductsToUpdate(previousCount) {
-        // Esperar a que el conteo de productos cambie o a que se re-rendericen
-        await this.page.waitForFunction(
-            (prev) => {
-                const countEl = document.querySelector('.ml-auto.body-2-regular, span.body-2-regular');
-                if (!countEl) return false;
-                const text = countEl.textContent?.trim();
-                const current = parseInt(text, 10);
-                return !isNaN(current) && current !== prev;
-            },
-            previousCount,
-            { timeout: 10000 }
-        ).catch(() => {});
+        return await expect
+            .poll(async () => this.getProductCount(), { timeout: 10000 })
+            .not.toBe(previousCount)
+            .then(() => true)
+            .catch(() => false);
     }
 }
 

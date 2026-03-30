@@ -40,5 +40,8 @@ test('@smoke should allow updating delivery date from main cart and keep totals 
   const orderTotal = Number(await mainCart.getCartTotal());
   expect(orderTotal, 'The order total should remain available after editing delivery date').toBeGreaterThan(0);
 
-  await mainCart.clearCartIfPresent().catch(() => {});
+  await Promise.race([
+    mainCart.clearCartIfPresent(1).catch(() => {}),
+    page.waitForTimeout(8000),
+  ]);
 });

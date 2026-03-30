@@ -4,6 +4,8 @@ const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { addFirstProductToCart } = require('../../helpers/catalog.helpers');
 const { catalogPath } = require('../../helpers/routes.helper');
 
+test.describe.configure({ timeout: 90000 });
+
 
 test('@smoke should display main cart with product, delivery info and order summary', async ({ page }) => {
     const mainCart = new MainCart(page);

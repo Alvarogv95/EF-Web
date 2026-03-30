@@ -34,14 +34,30 @@ class SecondaryCart {
     this.productTotal = this.container.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
     this.productGoToCartButton = this.container.getByRole('button', { name: /ir al carrito/i }).first();
     this.cartDeleteIcon = this.container.locator('.mt-auto > .v-btn').first();
+    this.openCartButton = this.page.getByRole('button', { name: /abrir carrito de compras/i }).first();
 
  
     this.cartEmptyMessage = this.container.locator('.text-black-primary');
   }
 
   async waitForSecondaryCart() {
-    await expect(this.container, 'Secondary cart overlay should be visible').toBeVisible({ timeout: 16000 });
-    await expect(this.productGoToCartButton, 'The button "Go to cart" should be visible in the secondary cart').toBeVisible({ timeout: 15000 });
+    const ensureOverlayVisible = async (timeout) => {
+      await expect(this.container, 'Secondary cart overlay should be visible').toBeVisible({ timeout });
+      await expect(this.productGoToCartButton, 'The button "Go to cart" should be visible in the secondary cart').toBeVisible({
+        timeout: Math.max(5000, timeout - 1000),
+      });
+    };
+
+    try {
+      await ensureOverlayVisible(9000);
+    } catch {
+      if (await this.openCartButton.isVisible().catch(() => false)) {
+        await this.page.keyboard.press('Escape').catch(() => {});
+        await this.openCartButton.click({ timeout: 5000 }).catch(() => {});
+      }
+
+      await ensureOverlayVisible(12000);
+    }
 
     // Soft check: el successMessage puede no existir siempre
     if (await this.successMessage.first().isVisible().catch(() => false)) {
@@ -130,9 +146,20 @@ class SecondaryCart {
   }
 
   async goToCart() {
-    await expect(this.productGoToCartButton, 'The button "Go to cart" is not enabled').toBeEnabled({ timeout: 15000 });
-    await this.productGoToCartButton.click();
-    await expect(this.page, 'User was not redirected to the shopping cart page').toHaveURL(/shoppingcart/);
+    try {
+      await this.waitForSecondaryCart();
+      await expect(this.productGoToCartButton, 'The button "Go to cart" is not enabled').toBeEnabled({ timeout: 15000 });
+
+      const shoppingCartNavigation = this.page.waitForURL(/shoppingcart/, { timeout: 15000 }).catch(() => null);
+      await this.productGoToCartButton.click({ timeout: 5000 }).catch(async () => {
+        await this.productGoToCartButton.click({ force: true, timeout: 5000 });
+      });
+      await shoppingCartNavigation;
+    } catch {
+      await this.page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    }
+
+    await expect(this.page, 'User was not redirected to the shopping cart page').toHaveURL(/shoppingcart/, { timeout: 15000 });
   }
 
   async validateSecondaryCartIsNotVisible() {

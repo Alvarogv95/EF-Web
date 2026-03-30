@@ -1,6 +1,10 @@
 const { expect } = require('@playwright/test');
 const DELIVERY_DATE_PLACEHOLDER = /^Fecha de entrega$/i;
 
+async function getLocatorText(locator, timeout = 1000) {
+    return ((await locator.textContent({ timeout }).catch(() => '')) || '').trim();
+}
+
 async function getDeliveryDateButton(page) {
     const dateButtonByTestId = page.getByTestId('btn-activator-delivery-block-select');
     const buttonCount = await dateButtonByTestId.count().catch(() => 0);
@@ -15,7 +19,7 @@ async function getDeliveryDateButton(page) {
 
     for (let index = 0; index < buttonCount; index++) {
         const candidate = dateButtonByTestId.nth(index);
-        const text = ((await candidate.textContent().catch(() => '')) || '').trim();
+        const text = await getLocatorText(candidate);
 
         if (
             (await candidate.isVisible().catch(() => false)) &&
@@ -64,11 +68,11 @@ async function selectEnabledDateOption(container) {
         const preferredRadio = radioOptions.nth(Math.min(1, radioCount - 1));
 
         try {
-            await preferredRadio.check({ force: true });
+            await preferredRadio.check({ force: true, timeout: 5000 });
             return radioCount > 1 ? 'Mañana' : 'Hoy';
         } catch (_) {
             try {
-                await preferredRadio.click({ force: true });
+                await preferredRadio.click({ force: true, timeout: 5000 });
                 return radioCount > 1 ? 'Mañana' : 'Hoy';
             } catch (_) {
                 const selectionControl = preferredRadio
@@ -76,7 +80,7 @@ async function selectEnabledDateOption(container) {
                     .first();
 
                 if (await selectionControl.isVisible().catch(() => false)) {
-                    await selectionControl.click({ force: true });
+                    await selectionControl.click({ force: true, timeout: 5000 });
                     return radioCount > 1 ? 'Mañana' : 'Hoy';
                 }
             }
@@ -88,8 +92,8 @@ async function selectEnabledDateOption(container) {
         (await preferredButtonOption.isVisible().catch(() => false)) &&
         (await preferredButtonOption.isEnabled().catch(() => false))
     ) {
-        const preferredText = ((await preferredButtonOption.textContent().catch(() => '')) || '').trim();
-        await preferredButtonOption.click({ force: true });
+        const preferredText = await getLocatorText(preferredButtonOption);
+        await preferredButtonOption.click({ force: true, timeout: 5000 });
         return preferredText;
     }
 
@@ -98,12 +102,12 @@ async function selectEnabledDateOption(container) {
         const actionableAncestor = exactPreferredOption
             .locator('xpath=ancestor::*[self::button or @role="button" or contains(@class,"v-list-item") or contains(@class,"cursor-pointer")][1]')
             .first();
-        const preferredText = ((await exactPreferredOption.textContent().catch(() => '')) || '').trim();
+        const preferredText = await getLocatorText(exactPreferredOption);
 
         if (await actionableAncestor.isVisible().catch(() => false)) {
-            await actionableAncestor.click({ force: true });
+            await actionableAncestor.click({ force: true, timeout: 5000 });
         } else {
-            await exactPreferredOption.click({ force: true });
+            await exactPreferredOption.click({ force: true, timeout: 5000 });
         }
 
         return preferredText;
@@ -112,12 +116,12 @@ async function selectEnabledDateOption(container) {
     const preferredTextOption = container.getByText(/ma[ñn]ana|otro d[ií]a/i).first();
     if (await preferredTextOption.isVisible().catch(() => false)) {
         const optionRow = preferredTextOption.locator('xpath=ancestor::*[contains(@class,"v-list-item") or contains(@class,"v-expansion-panel-title")][1]').first();
-        const preferredText = ((await preferredTextOption.textContent().catch(() => '')) || '').trim();
+        const preferredText = await getLocatorText(preferredTextOption);
 
         if (await optionRow.isVisible().catch(() => false)) {
-            await optionRow.click({ force: true });
+            await optionRow.click({ force: true, timeout: 5000 });
         } else {
-            await preferredTextOption.click({ force: true });
+            await preferredTextOption.click({ force: true, timeout: 5000 });
         }
 
         return preferredText;
@@ -128,8 +132,8 @@ async function selectEnabledDateOption(container) {
         (await preferredOption.isVisible().catch(() => false)) &&
         (await preferredOption.isEnabled().catch(() => false))
     ) {
-        const preferredText = ((await preferredOption.textContent().catch(() => '')) || '').trim();
-        await preferredOption.click({ force: true });
+        const preferredText = await getLocatorText(preferredOption);
+        await preferredOption.click({ force: true, timeout: 5000 });
         return preferredText;
     }
 
@@ -139,7 +143,7 @@ async function selectEnabledDateOption(container) {
 
     for (let i = 0; i < optionCount; i++) {
         const option = dateOptions.nth(i);
-        const text = (await option.textContent())?.trim();
+        const text = await getLocatorText(option);
 
         if (!text || !(await option.isVisible().catch(() => false))) {
             continue;
@@ -172,7 +176,7 @@ async function selectEnabledDateOption(container) {
         .locator('.v-expansion-panel-title, .v-list-item')
         .filter({ hasText: fallbackText })
         .first()
-        .click({ force: true });
+        .click({ force: true, timeout: 5000 });
 
     return fallbackText;
 }
@@ -190,7 +194,7 @@ async function SelectDate(page) {
         }
 
         await expect(dateButton, 'The delivery date button is not visible').toBeVisible({ timeout: 10000 });
-        await dateButton.click().catch(() => {});
+        await dateButton.click({ timeout: 5000 }).catch(() => {});
         await dateDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
 
         if (!(await dateDialog.isVisible().catch(() => false))) {
@@ -228,7 +232,7 @@ async function SelectDate(page) {
         await page.waitForTimeout(400);
         const selectDay = container.locator('.v-avatar.v-theme--enviafloresTheme.bg-transparent.v-avatar--density-default.v-avatar--variant-flat.caption.cursor-pointer').first();
         if (await selectDay.isVisible().catch(() => false)) {
-            await selectDay.click();
+            await selectDay.click({ timeout: 5000 });
         }
     }
 
@@ -236,7 +240,7 @@ async function SelectDate(page) {
         const confirmButton = container.getByRole('button', { name: /confirmar|aplicar|continuar|ver regalos/i }).first();
         if (await confirmButton.isVisible().catch(() => false)) {
             await expect(confirmButton, 'The confirmation button is not enabled').toBeEnabled({ timeout: 5000 });
-            await confirmButton.click({ force: true });
+            await confirmButton.click({ force: true, timeout: 5000 });
         }
     }
 
@@ -244,9 +248,26 @@ async function SelectDate(page) {
         await dateDialog.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     }
 
-    const updatedDateText = ((await dateButton.textContent().catch(() => '')) || '').trim();
+    let updatedDateText = await getLocatorText(dateButton);
     if (Boolean(updatedDateText) && !DELIVERY_DATE_PLACEHOLDER.test(updatedDateText)) {
         return true;
+    }
+
+    if (!isInlineSelector) {
+        await expect
+            .poll(async () => {
+                const currentText = await getLocatorText(dateButton);
+                return Boolean(currentText) && !DELIVERY_DATE_PLACEHOLDER.test(currentText);
+            }, {
+                timeout: 8000,
+            })
+            .toBeTruthy()
+            .catch(() => {});
+
+        updatedDateText = await getLocatorText(dateButton);
+        if (Boolean(updatedDateText) && !DELIVERY_DATE_PLACEHOLDER.test(updatedDateText)) {
+            return true;
+        }
     }
 
     if (isInlineSelector) {
@@ -259,7 +280,7 @@ async function SelectDate(page) {
         return await selectedInlineOption.isVisible().catch(() => false);
     }
 
-    return !(await dateDialog.isVisible().catch(() => false));
+    return false;
 }
 
 module.exports = {

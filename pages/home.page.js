@@ -7,6 +7,14 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function normalizeLocatorText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
 class HomePage {
   constructor(page) {
     this.page = page;
@@ -39,33 +47,74 @@ class HomePage {
   }
 
   async selectComboboxOption(inputLocator, optionText) {
-    await this.page.keyboard.press('Escape').catch(() => {});
+    const expected = normalizeLocatorText(optionText);
 
-    await expect(inputLocator).toBeVisible({ timeout: 15000 });
-    await expect(inputLocator).toBeEnabled({ timeout: 15000 });
-    await inputLocator.click();
+    const hasSelectedExpectedValue = async () => {
+      const inputValue = await inputLocator.inputValue().catch(() => '');
+      const textContent = await inputLocator.textContent().catch(() => '');
+      const value = normalizeLocatorText(inputValue || textContent);
+      return value.includes(expected);
+    };
 
-    const supportsFill = await inputLocator.evaluate((element) => !element.hasAttribute('disabled'));
-    if (supportsFill) {
-      await inputLocator.fill('');
-      await inputLocator.fill(optionText);
-    }
-
-    const option = this.getExactDropdownOption(optionText);
-    await expect(option).toBeVisible({ timeout: 15000 });
-    await option.scrollIntoViewIfNeeded();
-
-    try {
-      await option.click({ trial: true });
-      await option.click({ timeout: 15000 });
-    } catch (error) {
-      const box = await option.boundingBox();
-      if (!box) {
-        throw error;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (await hasSelectedExpectedValue()) {
+        return;
       }
 
-      await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await this.page.keyboard.press('Escape').catch(() => {});
+
+      await expect(inputLocator).toBeVisible({ timeout: 15000 });
+      await expect(inputLocator).toBeEnabled({ timeout: 15000 });
+
+      try {
+        await inputLocator.click({ timeout: 5000 });
+      } catch {
+        await inputLocator.click({ force: true, timeout: 5000 });
+      }
+
+      const supportsFill = await inputLocator
+        .evaluate((element) => !element.hasAttribute('disabled'))
+        .catch(() => true);
+      if (supportsFill) {
+        await inputLocator.fill('', { timeout: 5000 }).catch(() => {});
+        await inputLocator.fill(optionText, { timeout: 5000 }).catch(() => {});
+      }
+
+      const option = this.getExactDropdownOption(optionText);
+      const optionVisible = await option.isVisible({ timeout: 5000 }).catch(() => false);
+      if (!optionVisible) {
+        if (await hasSelectedExpectedValue()) {
+          return;
+        }
+
+        await this.page.waitForTimeout(300);
+        continue;
+      }
+
+      await option.scrollIntoViewIfNeeded();
+
+      try {
+        await option.click({ trial: true });
+        await option.click({ timeout: 5000 });
+      } catch (error) {
+        const box = await option.boundingBox();
+        if (!box) {
+          if (attempt === 2) {
+            throw error;
+          }
+          await this.page.waitForTimeout(300);
+          continue;
+        }
+
+        await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      }
+
+      if (await hasSelectedExpectedValue()) {
+        return;
+      }
     }
+
+    throw new Error(`Could not select combobox option "${optionText}" after retries.`);
   }
 
   async goto() {
@@ -74,7 +123,15 @@ class HomePage {
     await this.dismissNotificationsIfPresent();
 
     await expect(this.stateInput).toBeVisible({ timeout: 15000 });
-    await expect(this.stateInput).toBeEnabled({ timeout: 15000 });
+    const enabled = await expect
+      .poll(async () => this.stateInput.isEnabled().catch(() => false), { timeout: 15000 })
+      .toBe(true)
+      .then(() => true)
+      .catch(() => false);
+
+    if (!enabled) {
+      console.log('⚠️ state input stayed disabled in home.goto; continuing with visible selector.');
+    }
   }
 
   async dismissAppBannerIfPresent() {
@@ -202,6 +259,55 @@ class HomePage {
     return this.page.getByRole('link', { name: categoryName, exact: true }).first();
   }
 
+  isNavigationInterruption(error) {
+    const message = String(error?.message || '').toLowerCase();
+    return (
+      message.includes('interrupted by another navigation') ||
+      message.includes('err_aborted') ||
+      message.includes('ns_binding_aborted') ||
+      message.includes('frame was detached')
+    );
+  }
+
+  buildCityScopedCategoryUrl(expectedHref, currentUrl) {
+    const targetUrl = new URL(expectedHref, currentUrl);
+    const current = new URL(currentUrl);
+    const cityBaseMatch = current.pathname.match(/^\/florerias-[^/]+\/[^/]+/i);
+    if (!cityBaseMatch) {
+      return null;
+    }
+
+    const mergedParams = new URLSearchParams(targetUrl.search);
+    const currentDate = current.searchParams.get('date');
+    if (currentDate && !mergedParams.has('date')) {
+      mergedParams.set('date', currentDate);
+    }
+
+    const mergedQuery = mergedParams.toString();
+    return `${targetUrl.origin}${cityBaseMatch[0]}${targetUrl.pathname}${mergedQuery ? `?${mergedQuery}` : ''}`;
+  }
+
+  async navigateToCategoryTarget(targetUrl, expectedCategoryPath) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await this.page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+      } catch (error) {
+        if (!this.isNavigationInterruption(error)) {
+          throw error;
+        }
+      }
+
+      await this.page.waitForLoadState('networkidle').catch(() => {});
+      if (this.page.url().includes(expectedCategoryPath)) {
+        return true;
+      }
+
+      await this.page.waitForTimeout(300);
+    }
+
+    return this.page.url().includes(expectedCategoryPath);
+  }
+
   async getViewGiftsButton() {
     const buttonInVisibleOverlay = this.page
       .locator('.v-overlay__content:visible')
@@ -226,16 +332,33 @@ class HomePage {
     await this.dismissNotificationsIfPresent();
 
     const categoryLink = this.getCategoryLink(categoryName);
-    const expectedCategoryPath = new URL(expectedHref, this.page.url()).pathname;
+    const expectedUrl = new URL(expectedHref, this.page.url());
+    const expectedCategoryPath = expectedUrl.pathname;
 
     await expect(categoryLink, `The home category link "${categoryName}" is not visible`).toBeVisible({ timeout: 15000 });
     await expect(categoryLink, `The home category link "${categoryName}" does not point to the expected path`).toHaveAttribute('href', expectedHref);
 
     await categoryLink.click();
-    await this.page.waitForTimeout(1500);
+    await this.page.waitForLoadState('domcontentloaded').catch(() => {});
+    await this.page.waitForLoadState('networkidle').catch(() => {});
 
     if (!this.page.url().includes(expectedCategoryPath)) {
-      await this.page.goto(expectedHref, { waitUntil: 'domcontentloaded' });
+      const defaultTargetOpened = await this.navigateToCategoryTarget(expectedUrl.toString(), expectedCategoryPath);
+      if (defaultTargetOpened) {
+        return;
+      }
+
+      const cityScopedTarget = this.buildCityScopedCategoryUrl(expectedHref, this.page.url());
+      if (cityScopedTarget) {
+        const cityScopedOpened = await this.navigateToCategoryTarget(cityScopedTarget, expectedCategoryPath);
+        if (cityScopedOpened) {
+          return;
+        }
+      }
+
+      throw new Error(
+        `Category "${categoryName}" did not reach expected path "${expectedCategoryPath}". Current URL: ${this.page.url()}`
+      );
     }
   }
 

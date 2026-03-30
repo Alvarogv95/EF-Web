@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const { catalogPath } = require('../../helpers/routes.helper');
 
 class Search {
     constructor(page) {
@@ -20,10 +21,11 @@ class Search {
         this.productNames = page.locator('a.result-product .product-name');
 
         // Página de resultados
-        this.resultsCount = page.getByText(/^\d+ productos?$/);
+        this.resultsCount = page.getByText(/\d+\s+productos?/i).first();
         this.sortDropdown = page.getByText(/Ordenar por:/i);
         this.sortButton = page.getByRole('button', { name: /Ordenar por:/i }).first();
         this.priceFilter = page.getByText(/^Precio$/).first();
+        this.activeMenuCard = page.locator('.v-overlay--active .v-card').last();
         this.listingCards = page.locator('.d-flex.flex-column.ga-0.ga-md-1');
         this.productCards = page.locator('.v-img__img.v-img__img--cover:not(.v-img__img--preload)');
         this.resultProductNames = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular');
@@ -31,7 +33,34 @@ class Search {
 
     // --- Validaciones de la barra de búsqueda ---
 
+    async isErrorPageVisible() {
+        const notFoundVisible = await this.page.getByText(/Esta p[aá]gina no existe/i).first().isVisible().catch(() => false);
+        const badGatewayVisible = await this.page.getByRole('heading', { name: /502 Bad Gateway/i }).first().isVisible().catch(() => false);
+        return notFoundVisible || badGatewayVisible;
+    }
+
+    async recoverSearchInputIfNeeded() {
+        if (await this.searchInput.isVisible().catch(() => false)) {
+            return true;
+        }
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const onErrorPage = await this.isErrorPageVisible();
+            const targetPath = onErrorPage ? catalogPath : '/';
+
+            await this.page.goto(targetPath, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+            await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+
+            if (await this.searchInput.isVisible().catch(() => false)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     async validateSearchBarVisible() {
+        await this.recoverSearchInputIfNeeded();
         await expect(this.searchInput, 'El input de búsqueda no es visible').toBeVisible({ timeout: 10000 });
         await expect(this.searchInput, 'El input de búsqueda no está habilitado').toBeEnabled();
     }
@@ -39,6 +68,7 @@ class Search {
     // --- Interacción con autocomplete ---
 
     async search(term) {
+        await this.validateSearchBarVisible();
         await this.searchInput.click();
         await this.searchInput.fill('');
         await this.searchInput.pressSequentially(term, { delay: 80 });
@@ -84,14 +114,35 @@ class Search {
     // --- Validaciones de la página de resultados ---
 
     async validateResultsPageLoaded() {
-        await expect(this.resultsCount, 'No se muestra el conteo de resultados').toBeVisible({ timeout: 15000 });
+        const hasVisibleCount = await this.resultsCount.isVisible({ timeout: 5000 }).catch(() => false);
+        if (hasVisibleCount) {
+            return;
+        }
+
+        await expect
+            .poll(async () => this.listingCards.count(), {
+                timeout: 15000,
+                message: 'No se muestra el conteo de resultados ni tarjetas de listing',
+            })
+            .toBeGreaterThan(0);
     }
 
     async validateResultsCount(minExpected) {
-        const text = await this.resultsCount.textContent();
-        const count = parseInt(text, 10);
+        const count = await this.getResultsCountValue();
         expect(count, `Se esperaban al menos ${minExpected} resultado(s)`).toBeGreaterThanOrEqual(minExpected);
         console.log(`   Resultados: ${count} producto(s)`);
+    }
+
+    async getResultsCountValue() {
+        await this.validateResultsPageLoaded();
+        const hasVisibleCount = await this.resultsCount.isVisible().catch(() => false);
+        if (!hasVisibleCount) {
+            return await this.listingCards.count().catch(() => 0);
+        }
+
+        const text = (await this.resultsCount.textContent({ timeout: 1000 }).catch(() => '')) || '';
+        const parsed = Number((text.match(/\d+/) || [0])[0]);
+        return Number.isFinite(parsed) ? parsed : 0;
     }
 
     async validateSortAndFilterControls() {
@@ -171,27 +222,54 @@ class Search {
 
     async applySortOption(optionLabel) {
         const trigger = (await this.sortButton.isVisible().catch(() => false)) ? this.sortButton : this.sortDropdown;
+        await this.page.keyboard.press('Escape').catch(() => {});
         await trigger.click();
 
-        const overlay = this.page.locator('.v-overlay__content:visible').last();
-        const option = overlay.getByRole('button', { name: new RegExp(optionLabel, 'i') }).first();
+        await expect(this.activeMenuCard, 'El menú de ordenamiento no se abrió').toBeVisible({ timeout: 5000 });
+
+        const option = this.activeMenuCard.getByRole('button', { name: new RegExp(optionLabel, 'i') }).first();
         await expect(option, `No se encontró la opción de ordenamiento "${optionLabel}"`).toBeVisible({ timeout: 10000 });
         await option.click();
 
         await this.page.waitForLoadState('networkidle').catch(() => {});
+        await expect(trigger, `El botón de ordenamiento no reflejó la opción "${optionLabel}"`).toContainText(new RegExp(optionLabel, 'i'), { timeout: 10000 });
         await this.page.waitForTimeout(1200);
     }
 
+    async waitForResultsCountChange(previousCount, timeout = 12000) {
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+            const current = await this.getResultsCountValue();
+            if (current !== previousCount) {
+                return current;
+            }
+            await this.page.waitForTimeout(300);
+        }
+
+        return this.getResultsCountValue();
+    }
+
     async applyPriceFilterOption(optionLabel) {
+        const previousCount = await this.getResultsCountValue();
+        await this.page.keyboard.press('Escape').catch(() => {});
+        await this.priceFilter.scrollIntoViewIfNeeded().catch(() => {});
         await this.priceFilter.click();
 
-        const overlay = this.page.locator('.v-overlay__content:visible').last();
-        const option = overlay.getByText(new RegExp(optionLabel, 'i')).first();
-        await expect(option, `No se encontró la opción de precio "${optionLabel}"`).toBeVisible({ timeout: 10000 });
-        await option.click();
+        await expect(this.activeMenuCard, 'El menú de filtro de precio no se abrió').toBeVisible({ timeout: 5000 });
+
+        const optionLabelLocator = this.activeMenuCard.locator('label').filter({ hasText: optionLabel }).first();
+        const optionInputLocator = this.activeMenuCard.locator(`input[aria-label="${optionLabel}"]`).first();
+
+        if (await optionLabelLocator.isVisible().catch(() => false)) {
+            await optionLabelLocator.click();
+        } else if (await optionInputLocator.isVisible().catch(() => false)) {
+            await optionInputLocator.check({ force: true });
+        } else {
+            throw new Error(`No se encontró la opción de precio "${optionLabel}" en el menú activo.`);
+        }
 
         await this.page.waitForLoadState('networkidle').catch(() => {});
-        await this.page.waitForTimeout(1200);
+        return this.waitForResultsCountChange(previousCount);
     }
 
     async validatePricesSorted(order = 'asc', maxToCheck = 8) {

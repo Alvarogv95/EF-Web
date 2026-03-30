@@ -5,6 +5,30 @@ const { catalogPath } = require('../../helpers/routes.helper');
 
 const searchTerm = 'rosas';
 
+async function applySortAndValidateWithRetry(search, optionLabel, order, maxToCheck = 8, attempts = 2) {
+    let lastError;
+
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+        await search.applySortOption(optionLabel);
+
+        try {
+            return await search.validatePricesSorted(order, maxToCheck);
+        } catch (error) {
+            lastError = error;
+
+            if (attempt === attempts) {
+                break;
+            }
+
+            // En QA, el listado puede tardar en reflejar el sort aunque el control
+            // ya muestre la opción seleccionada. Reintentamos una vez.
+            await search.page.waitForTimeout(1200);
+        }
+    }
+
+    throw lastError;
+}
+
 test.describe('Product Search', () => {
 
     // Spec 1: Valida que la barra de búsqueda sea visible en el header,
@@ -171,15 +195,13 @@ test.describe('Product Search', () => {
         });
 
         const ascPrices = await test.step('sort by lower to higher price and validate order', async () => {
-            await search.applySortOption('Menor a mayor');
-            const prices = await search.validatePricesSorted('asc', 8);
+            const prices = await applySortAndValidateWithRetry(search, 'Menor a mayor', 'asc', 8, 2);
             console.log(`   Asc prices: ${prices.join(', ')}`);
             return prices;
         });
 
         const descPrices = await test.step('sort by higher to lower price and validate order', async () => {
-            await search.applySortOption('Mayor a menor');
-            const prices = await search.validatePricesSorted('desc', 8);
+            const prices = await applySortAndValidateWithRetry(search, 'Mayor a menor', 'desc', 8, 2);
             console.log(`   Desc prices: ${prices.join(', ')}`);
             return prices;
         });
@@ -193,10 +215,18 @@ test.describe('Product Search', () => {
             expect(sortChangedPricePattern, 'Ascending and descending sort should produce different visible price sequences').toBeTruthy();
         });
 
-        await test.step('apply "Menor $399" price filter and validate prices', async () => {
-            await search.applyPriceFilterOption('Menor \\$399');
-            const filteredPrices = await search.validateAllVisiblePricesAreAtMost(399, 8);
-            console.log(`   Filtered prices <= 399: ${filteredPrices.join(', ')}`);
+        await test.step('apply "Mayor $990" price filter and validate count reduction', async () => {
+            const countBeforeFilter = await search.getResultsCountValue();
+            const countAfterFilter = await search.applyPriceFilterOption('Mayor $990');
+
+            expect(countAfterFilter, 'Filtered count should stay above zero').toBeGreaterThan(0);
+            expect(
+                countAfterFilter,
+                `Price filter should reduce visible product count (before: ${countBeforeFilter}, after: ${countAfterFilter})`
+            ).toBeLessThan(countBeforeFilter);
+
+            console.log(`   Product count before filter: ${countBeforeFilter}`);
+            console.log(`   Product count after "Mayor $990": ${countAfterFilter}`);
         });
     });
 

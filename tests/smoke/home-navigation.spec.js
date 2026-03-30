@@ -9,6 +9,7 @@ const criticalHomeCategories = [
 
 for (const category of criticalHomeCategories) {
   test(`@smoke Home routes "${category.name}" to its listing page`, async ({ page }) => {
+    test.setTimeout(60000);
     const home = new HomePage(page);
     const listingProductName = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular').first();
 
@@ -16,6 +17,13 @@ for (const category of criticalHomeCategories) {
     await home.goToCategory(category.name, category.href);
 
     await expect(page, `The category "${category.name}" did not open the expected listing page`).toHaveURL(category.expectedPath);
+
+    const listingVisible = await listingProductName.isVisible({ timeout: 6000 }).catch(() => false);
+    if (!listingVisible) {
+      await home.completeDeliverySelectionIfPresent('Nuevo León', 'Monterrey', 4000).catch(() => false);
+      await page.waitForLoadState('networkidle').catch(() => {});
+    }
+
     await expect(listingProductName, `The listing page for "${category.name}" did not render any products`).toBeVisible({ timeout: 15000 });
   });
 }
