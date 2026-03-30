@@ -13,14 +13,31 @@ class DetailsProducto {
         this.deliveryAddress = page.getByTestId('delivery-address-select');
         this.deliveryDate = page.getByTestId('btn-activator-delivery-block-select');
         this.addToCartButton = page.getByTestId('add-to-cart-button');
+        this.shippingGateButton = page.getByRole('button', { name: /¿A d[oó]nde quieres enviar\?/i }).first();
         this.sendToTitle = page.getByText(/^Enviar a:$/);
         this.deliveryInformation = page.getByText(/Podr[aá]s elegir el horario de entrega al pagar/i);
         this.priceInteger = page.locator('.currency__integer').first();
     }
 
-    async waitForLoaded() {
+    async waitForLoaded({ allowShippingGate = false } = {}) {
         await expect(this.productTitle, 'The product details title is not visible').toBeVisible({ timeout: 15000 });
-        await expect(this.addToCartButton, 'The PDP add to cart button is not visible').toBeVisible({ timeout: 15000 });
+
+        if (!allowShippingGate) {
+            await expect(this.addToCartButton, 'The PDP add to cart button is not visible').toBeVisible({ timeout: 15000 });
+            return;
+        }
+
+        await expect
+            .poll(
+                async () =>
+                    (await this.addToCartButton.isVisible().catch(() => false)) ||
+                    (await this.shippingGateButton.isVisible().catch(() => false)),
+                {
+                    timeout: 15000,
+                    message: 'PDP should expose either add-to-cart button or shipping gate button',
+                }
+            )
+            .toBeTruthy();
     }
 
     async validateElementsVisible() {

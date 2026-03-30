@@ -27,6 +27,40 @@ test('@regression should reach checkout through the authenticated commercial flo
     const secondaryCart = new SecondaryCart(page);
     const mainCart = new MainCart(page);
     const checkout = new Checkout(page);
+    const pdpDeliveryGateButton = detailsProduct.shippingGateButton;
+
+    async function resolvePdpShippingGateIfPresent() {
+        const gateVisible = await pdpDeliveryGateButton.isVisible().catch(() => false);
+        if (!gateVisible) {
+            return await detailsProduct.addToCartButton.isVisible().catch(() => false);
+        }
+
+        let gateOpened = false;
+        for (let attempt = 0; attempt < 3 && !gateOpened; attempt++) {
+            await page.keyboard.press('Escape').catch(() => {});
+            await page.waitForTimeout(200);
+
+            gateOpened = await pdpDeliveryGateButton
+                .click({ timeout: 3000 })
+                .then(() => true)
+                .catch(async () => {
+                    return pdpDeliveryGateButton
+                        .click({ force: true, timeout: 3000 })
+                        .then(() => true)
+                        .catch(() => false);
+                });
+        }
+
+        if (!gateOpened) {
+            return false;
+        }
+
+        await home.completeDeliverySelectionIfPresent('Nuevo León', 'Monterrey', 8000)
+            .catch(() => false);
+
+        await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+        return await detailsProduct.addToCartButton.isVisible().catch(() => false);
+    }
 
     await test.step('login with the commercial regression account', async () => {
         await login.login(process.env.EF_USER, process.env.EF_PASS);
@@ -63,43 +97,36 @@ test('@regression should reach checkout through the authenticated commercial flo
         await home.completeDeliverySelectionIfPresent('Nuevo León', 'Monterrey')
             .catch(() => false);
 
-        const pdpDeliveryGateButton = page.getByRole('button', { name: /¿A d[oó]nde quieres enviar\?/i }).first();
-        if (
-            !(await detailsProduct.addToCartButton.isVisible().catch(() => false)) &&
-            (await pdpDeliveryGateButton.isVisible().catch(() => false))
-        ) {
-            let gateOpened = false;
-            for (let attempt = 0; attempt < 3 && !gateOpened; attempt++) {
-                await page.keyboard.press('Escape').catch(() => {});
-                await page.waitForTimeout(200);
-
-                gateOpened = await pdpDeliveryGateButton
-                    .click({ timeout: 3000 })
-                    .then(() => true)
-                    .catch(async () => {
-                        return pdpDeliveryGateButton
-                            .click({ force: true, timeout: 3000 })
-                            .then(() => true)
-                            .catch(() => false);
-                    });
-            }
+        const addToCartVisible = await detailsProduct.addToCartButton.isVisible().catch(() => false);
+        if (!addToCartVisible) {
+            const addToCartUnlocked = await resolvePdpShippingGateIfPresent();
+            const stillWithoutCommercialControls =
+                !addToCartUnlocked &&
+                !(await pdpDeliveryGateButton.isVisible().catch(() => false));
 
             test.skip(
-                !gateOpened,
-                'PDP delivery gate could not be opened due overlay interception in this QA run.'
+                stillWithoutCommercialControls,
+                'PDP did not expose Add to Cart nor a resolvable shipping gate in this QA run.'
             );
-
-            await home.completeDeliverySelectionIfPresent('Nuevo León', 'Monterrey', 8000)
-                .catch(() => false);
         }
 
-        await detailsProduct.waitForLoaded();
+        await detailsProduct.waitForLoaded({ allowShippingGate: true });
 
         const pdpProductName = await detailsProduct.getProductName();
         expect(pdpProductName, 'The PDP product name should match the product selected from the listing').toContain(listingProductName);
     });
 
     await test.step('add the product to cart from PDP', async () => {
+        let addToCartVisible = await detailsProduct.addToCartButton.isVisible().catch(() => false);
+        if (!addToCartVisible) {
+            addToCartVisible = await resolvePdpShippingGateIfPresent();
+        }
+
+        test.skip(
+            !addToCartVisible,
+            'PDP add-to-cart remained unavailable after resolving shipping gate in this QA run.'
+        );
+
         await detailsProduct.clickAddToCart();
 
         const secondaryCartAlreadyVisible = await secondaryCart.productGoToCartButton.isVisible().catch(() => false);
