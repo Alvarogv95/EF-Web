@@ -55,9 +55,11 @@ jobs:
         env:
           EF_USER: ${{ secrets.EF_USER }}
           EF_PASS: ${{ secrets.EF_PASS }}
+          EF_VALID_COUPON: ${{ secrets.EF_VALID_COUPON }}
         run: |
           [ -n "$EF_USER" ] && echo "✅ EF_USER is set" || echo "❌ EF_USER is NOT set — check repository secrets"
           [ -n "$EF_PASS" ] && echo "✅ EF_PASS is set" || echo "❌ EF_PASS is NOT set — check repository secrets"
+          [ -n "$EF_VALID_COUPON" ] && echo "✅ EF_VALID_COUPON is set" || echo "⚠️ EF_VALID_COUPON is NOT set — valid coupon test will be skipped"
 
       - name: Run Regression Tests (folder)
         shell: bash
@@ -67,6 +69,7 @@ jobs:
           BASE_URL: ${{ inputs.base_url || ((inputs.environment || 'qa') == 'qa' && vars.BASE_URL_QA || (inputs.environment || 'qa') == 'dev' && vars.BASE_URL_DEV || vars.BASE_URL_PROD) }}
           EF_USER: ${{ secrets.EF_USER }}
           EF_PASS: ${{ secrets.EF_PASS }}
+          EF_VALID_COUPON: ${{ secrets.EF_VALID_COUPON }}
         run: |
           if ! find tests/regression -type f \( -name "*.spec.*" -o -name "*.test.*" \) | grep -q .; then
             echo "No regression specs found in tests/regression. Skipping regression run."
