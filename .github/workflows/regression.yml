@@ -31,7 +31,7 @@ concurrency:
 jobs:
   regression-ui:
     # Nightly corre en main (branch default), manual puede correr donde sea
-    if: ${{ (github.event_name == 'schedule' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     name: Regression UI Tests
     runs-on: ubuntu-latest
     timeout-minutes: 60
