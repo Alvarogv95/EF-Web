@@ -149,10 +149,10 @@ test.describe('City Change Mid-Session', () => {
         });
     });
 
-    // Spec 3: Cuando el usuario está en el catálogo y el header expone un botón
+    // Spec 3: Cuando el usuario está en el catálogo y el UI expone un botón
     // para cambiar ciudad, al hacer clic abre el diálogo de ubicación con los
     // campos de estado y ciudad, y al confirmar redirige al catálogo de la nueva ciudad.
-    // Si el botón no existe en el header actual, el test se omite con un mensaje claro.
+    // Este flujo ya no se omite: valida realmente disponibilidad del botón y su funcionalidad.
     test('@smoke header location button should open city-change dialog and update catalog', async ({ page }) => {
         test.setTimeout(60000);
         const locationSelector = new LocationSelector(page);
@@ -164,12 +164,12 @@ test.describe('City Change Mid-Session', () => {
             console.log('   On Monterrey catalog');
         });
 
-        await test.step('check for header location button and skip if not present', async () => {
+        await test.step('check for visible location-change button in catalog UI', async () => {
             const buttonAvailable = await locationSelector.isHeaderLocationButtonVisible();
-            test.skip(
-                !buttonAvailable,
-                'No header location-change button found in the catalog. The city-change-from-header UI may not be available in this environment.'
-            );
+            expect(
+                buttonAvailable,
+                'Catalog location-change button should be visible before trying to open the location dialog'
+            ).toBeTruthy();
         });
 
         await test.step('open location dialog from header button', async () => {

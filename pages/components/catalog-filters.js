@@ -34,7 +34,7 @@ class CatalogFilters {
         this.productPrices = page.locator('.currency__integer');
 
         // Overlay del menú activo (sort o price)
-        this.activeMenuCard = page.locator('.v-overlay--active .v-card');
+        this.activeMenuCard = page.locator('.v-overlay--active .v-card').last();
     }
 
     // --- Validaciones de controles ---
@@ -131,44 +131,80 @@ class CatalogFilters {
     async selectPriceRange(rangeName, { baseCount } = {}) {
         let latestCount = await this.getProductCount();
 
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (let attempt = 0; attempt < 3; attempt++) {
             await this.openPriceFilter();
-            const label = this.activeMenuCard.locator('label').filter({ hasText: rangeName }).first();
             const checkbox = this.activeMenuCard.locator(`input[aria-label="${rangeName}"]`).first();
+            const optionLabel = this.activeMenuCard.locator('label').filter({ hasText: rangeName }).first();
 
-            await expect(label, `No se encontró el label para "${rangeName}"`).toBeVisible({ timeout: 5000 });
+            await expect(optionLabel, `No se encontró el label para "${rangeName}"`).toBeVisible({ timeout: 5000 });
+            await expect(checkbox, `No se encontró el checkbox para "${rangeName}"`).toBeVisible({ timeout: 5000 });
+
             const currentlyChecked = await checkbox.isChecked().catch(() => false);
             if (!currentlyChecked) {
-                await label.click({ force: true });
+                // En QA, click forzado sobre label puede cerrar el overlay sin marcar.
+                // setChecked asegura cambio de estado real del input.
+                const checkedViaLocator = await checkbox
+                    .setChecked(true, { force: true, timeout: 3000 })
+                    .then(() => true)
+                    .catch(() => false);
+
+                if (!checkedViaLocator) {
+                    await this.setPriceCheckboxByDom(rangeName, true);
+                }
             }
 
             await this.page.keyboard.press('Escape').catch(() => {});
             await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+            await this.page.waitForTimeout(500).catch(() => {});
 
             if (typeof baseCount !== 'number') {
-                await this.page.waitForTimeout(1000);
+                await this.page.waitForTimeout(1000).catch(() => {});
                 return null;
             }
 
             const updated = await this.waitForProductsToUpdate(baseCount);
+            const rangeAppliedAfterWait = await this.waitForRangeApplied(rangeName, baseCount);
             latestCount = await this.getProductCount();
-            if (updated && latestCount < baseCount) {
+            const samplePrices = await this.getFirstNPrices(8);
+            const rangeApplied = this.matchesRangeSample(samplePrices, rangeName);
+
+            if ((updated && latestCount < baseCount) || rangeAppliedAfterWait || rangeApplied) {
                 return latestCount;
             }
 
-            // Reintento: forzamos toggle (off -> on) para asegurar que el filtro se aplique.
+            // Reintento: togglear off -> on para forzar refresh cuando la UI no emite cambio.
             await this.openPriceFilter();
-            const retryLabel = this.activeMenuCard.locator('label').filter({ hasText: rangeName }).first();
             const retryCheckbox = this.activeMenuCard.locator(`input[aria-label="${rangeName}"]`).first();
+            const retryIsChecked = await retryCheckbox.isChecked().catch(() => false);
 
-            if (await retryCheckbox.isChecked().catch(() => false)) {
-                await retryLabel.click({ force: true }).catch(() => {});
-                await this.page.waitForTimeout(250);
+            if (retryIsChecked) {
+                const uncheckedViaLocator = await retryCheckbox
+                    .setChecked(false, { force: true, timeout: 3000 })
+                    .then(() => true)
+                    .catch(() => false);
+                if (!uncheckedViaLocator) {
+                    await this.setPriceCheckboxByDom(rangeName, false);
+                }
+                await this.page.waitForTimeout(250).catch(() => {});
             }
 
-            await retryLabel.click({ force: true }).catch(() => {});
+            const checkedViaRetryLocator = await retryCheckbox
+                .setChecked(true, { force: true, timeout: 3000 })
+                .then(() => true)
+                .catch(() => false);
+            if (!checkedViaRetryLocator) {
+                await this.setPriceCheckboxByDom(rangeName, true);
+            }
             await this.page.keyboard.press('Escape').catch(() => {});
             await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+            await this.page.waitForTimeout(500).catch(() => {});
+
+            latestCount = await this.getProductCount();
+            const retrySamplePrices = await this.getFirstNPrices(8);
+            const retryRangeAppliedAfterWait = await this.waitForRangeApplied(rangeName, baseCount);
+            if (retryRangeAppliedAfterWait || this.matchesRangeSample(retrySamplePrices, rangeName)) {
+                return latestCount;
+            }
         }
 
         latestCount = await this.getProductCount();
@@ -231,6 +267,64 @@ class CatalogFilters {
             .not.toBe(previousCount)
             .then(() => true)
             .catch(() => false);
+    }
+
+    async waitForRangeApplied(rangeName, baseCount) {
+        return await expect
+            .poll(async () => {
+                const currentCount = await this.getProductCount();
+                const prices = await this.getFirstNPrices(8);
+                const countReduced = typeof baseCount === 'number' ? currentCount < baseCount : false;
+                return countReduced || this.matchesRangeSample(prices, rangeName);
+            }, { timeout: 10000 })
+            .toBeTruthy()
+            .then(() => true)
+            .catch(() => false);
+    }
+
+    async setPriceCheckboxByDom(rangeName, shouldBeChecked) {
+        return await this.page.evaluate(({ selectedRangeName, expectedChecked }) => {
+            const activeCard = Array.from(document.querySelectorAll('.v-overlay--active .v-card')).pop();
+            if (!activeCard) return false;
+
+            const checkbox = Array.from(activeCard.querySelectorAll('input[type="checkbox"]')).find((input) => {
+                return (input.getAttribute('aria-label') || '').trim() === selectedRangeName;
+            });
+            if (!checkbox) return false;
+
+            if (Boolean(checkbox.checked) !== Boolean(expectedChecked)) {
+                checkbox.click();
+                checkbox.dispatchEvent(new Event('input', { bubbles: true }));
+                checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
+            return Boolean(checkbox.checked) === Boolean(expectedChecked);
+        }, { selectedRangeName: rangeName, expectedChecked: shouldBeChecked });
+    }
+
+    matchesRangeSample(prices, rangeName) {
+        if (!Array.isArray(prices) || prices.length === 0) return false;
+
+        const greaterThanMatch = rangeName.match(/mayor\s*\$?\s*(\d+)/i);
+        if (greaterThanMatch) {
+            const min = Number(greaterThanMatch[1]);
+            return prices.every((price) => Number.isFinite(price) && price > min);
+        }
+
+        const lessThanMatch = rangeName.match(/menor\s*\$?\s*(\d+)/i);
+        if (lessThanMatch) {
+            const max = Number(lessThanMatch[1]);
+            return prices.every((price) => Number.isFinite(price) && price < max);
+        }
+
+        const betweenMatch = rangeName.match(/\$?\s*(\d+)\s*-\s*\$?\s*(\d+)/i);
+        if (betweenMatch) {
+            const min = Number(betweenMatch[1]);
+            const max = Number(betweenMatch[2]);
+            return prices.every((price) => Number.isFinite(price) && price >= min && price <= max);
+        }
+
+        return false;
     }
 }
 

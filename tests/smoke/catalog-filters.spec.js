@@ -190,14 +190,14 @@ test.describe('Catalog Filters & Sorting', () => {
                 const allPricesAboveRange = topPrices.length > 0 && topPrices.every((price) => price > 990);
 
                 if (allPricesAboveRange) {
-                    console.log('   ⚠️ Product count stayed unchanged, but visible prices match "Mayor $990".');
+                    console.log('   ✅ Product count stayed unchanged, but visible prices match "Mayor $990".');
                     return;
                 }
 
-                test.skip(
-                    true,
-                    `Price filter did not apply reliably in this QA run (total=${totalCount}, filtered=${filteredCount}).`
-                );
+                expect(
+                    allPricesAboveRange,
+                    `Price filter was not applied (total=${totalCount}, filtered=${filteredCount}). Top prices: ${topPrices.join(', ')}`
+                ).toBeTruthy();
             }
 
             expect(filteredCount, 'Filtered count should be less than total').toBeLessThan(totalCount);

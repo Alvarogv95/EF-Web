@@ -8,21 +8,21 @@ class LocationSelector {
     constructor(page) {
         this.page = page;
 
-        // Botón en el header/toolbar del catálogo que muestra la ciudad actual.
-        // El sitio expone este botón como un selector clickeable que abre el diálogo de ubicación.
-        // Se buscan múltiples candidatos en orden de prioridad:
-        // 1. Test ID explícito (si el equipo de dev lo expone)
-        // 2. Botón con ícono/texto de ubicación en el header
-        // 3. Texto "Enviar a" en el header/toolbar
-        this.headerLocationButton = page
-            .getByTestId('btn-city-selector')
-            .or(page.getByTestId('btn-location'))
-            .or(page.getByTestId('btn-change-city'))
-            .or(
-                page.locator('header')
-                    .getByRole('button', { name: /enviar|ubicaci[oó]n|ciudad|nuevo\s*le[oó]n|jalisco|monterrey|guadalajara/i })
-                    .first()
-            );
+        // Candidatos para el botón de cambio de ciudad en el catálogo.
+        // En QA el control principal suele vivir en ".delivery-container" y no siempre expone test-id.
+        this.headerLocationButtonCandidates = [
+            page.getByTestId('btn-city-selector').first(),
+            page.getByTestId('btn-location').first(),
+            page.getByTestId('btn-change-city').first(),
+            page
+                .locator('.delivery-container button:visible')
+                .filter({ hasNot: page.getByTestId('btn-activator-delivery-block-select') })
+                .first(),
+            page
+                .locator('header')
+                .getByRole('button', { name: /enviar|ubicaci[oó]n|ciudad|nuevo\s*le[oó]n|jalisco|monterrey|guadalajara/i })
+                .first(),
+        ];
 
         // Diálogo "¿A dónde quieres enviar?" que aparece al hacer clic en el selector de ciudad
         this.dialog = page.locator('.v-dialog:visible');
@@ -53,7 +53,8 @@ class LocationSelector {
      * Devuelve true si está disponible, false si no existe en la UI actual.
      */
     async isHeaderLocationButtonVisible() {
-        return this.headerLocationButton.isVisible({ timeout: 5000 }).catch(() => false);
+        const button = await this.getHeaderLocationButton();
+        return Boolean(button);
     }
 
     /**
@@ -61,17 +62,32 @@ class LocationSelector {
      * Lanza error si el botón no está disponible en la página actual.
      */
     async openLocationDialog() {
+        const headerLocationButton = await this.getHeaderLocationButton();
+
+        expect(
+            headerLocationButton,
+            'No se encontró un botón de cambio de ciudad visible en el catálogo'
+        ).toBeTruthy();
+
         await expect(
-            this.headerLocationButton,
+            headerLocationButton,
             'El botón de cambio de ciudad no es visible en el header del catálogo'
         ).toBeVisible({ timeout: 10000 });
 
-        await this.headerLocationButton.click();
+        await headerLocationButton.click();
 
         await expect(
             this.dialog,
             'El diálogo de selección de ciudad no apareció al hacer clic en el selector'
         ).toBeVisible({ timeout: 10000 });
+    }
+
+    async getHeaderLocationButton() {
+        for (const candidate of this.headerLocationButtonCandidates) {
+            const visible = await candidate.isVisible({ timeout: 2000 }).catch(() => false);
+            if (visible) return candidate;
+        }
+        return null;
     }
 
     /**
