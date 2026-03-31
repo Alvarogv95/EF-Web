@@ -131,8 +131,18 @@ test('@regression should reach checkout through the authenticated commercial flo
 
         const secondaryCartAlreadyVisible = await secondaryCart.productGoToCartButton.isVisible().catch(() => false);
         if (!secondaryCartAlreadyVisible) {
-            const deliveryDateSelected = await SelectDate(page);
-            expect(deliveryDateSelected, 'The PDP add to cart flow could not continue because no valid delivery date was selected').toBeTruthy();
+            const dateDialog = page.getByRole('dialog').filter({ hasText: /¿Cuándo lo entregamos\?/i }).first();
+            const dateDialogVisible = await dateDialog.isVisible().catch(() => false);
+
+            if (dateDialogVisible) {
+                const deliveryDateSelected = await SelectDate(page);
+                expect(deliveryDateSelected, 'The PDP add to cart flow could not continue because no valid delivery date was selected').toBeTruthy();
+            } else {
+                // An unexpected modal appeared (e.g. upsell/complementary product suggestion).
+                // Dismiss it so the secondary cart can render.
+                await page.keyboard.press('Escape').catch(() => {});
+                await page.waitForTimeout(500);
+            }
         }
 
         await secondaryCart.waitForSecondaryCart();

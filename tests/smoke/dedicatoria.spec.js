@@ -71,31 +71,7 @@ test.describe('Dedicatoria — Flujo desde el Carrito', () => {
         });
     });
 
-    // Spec 3: El carrito muestra la sección "Agrega un detalle" con productos
-    // complementarios (globos, chocolates, peluches, etc.) que acompañan al arreglo.
-    // Valida que el upsell de add-ons se presenta correctamente al usuario antes
-    // de llegar al paso de dedicatoria en el checkout.
-    test('@smoke cart shows "Agrega un detalle" upsell section', async ({ page }) => {
-        test.setTimeout(90000);
-
-        await test.step('navigate to catalog and add product to cart', async () => {
-            await addProductAndOpenCart(page);
-            console.log('   ✅ Product added and cart opened');
-        });
-
-        await test.step('validate "Agrega un detalle" section is visible', async () => {
-            // La sección de complementos aparece en el carrito como upsell de productos
-            // adicionales. No es el campo de mensaje de dedicatoria (ese está en checkout).
-            const upsellSection = page.getByText(/agrega un detalle/i).first();
-            await expect(
-                upsellSection,
-                '"Agrega un detalle" upsell section should be visible in the cart'
-            ).toBeVisible({ timeout: 10000 });
-            console.log('   ✅ "Agrega un detalle" section visible in cart');
-        });
-    });
-
-    // Spec 4 (fixme): El paso de dedicatoria en checkout tiene un textarea para el
+    // Spec 3 (fixme): El paso de dedicatoria en checkout tiene un textarea para el
     // mensaje, campos "¿Quién envía?" / "¿A quién va dirigido?" y el enlace
     // "Ver ejemplos de mensajes". Este spec documenta los elementos a validar
     // cuando el checkout esté desbloqueado en QA.

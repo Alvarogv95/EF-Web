@@ -202,18 +202,33 @@ class HomePage {
   }
 
   async selectDeliveryDate() {
-    const dateSelected = await SelectDate(this.page);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const selectedBeforeAttempt = await this.getSelectedDeliveryDateText();
+      if (selectedBeforeAttempt && !DELIVERY_DATE_PLACEHOLDER.test(selectedBeforeAttempt)) {
+        return;
+      }
 
-    if (!dateSelected) {
-      throw new Error('The delivery date could not be selected from the home delivery selector.');
+      const dateSelected = await SelectDate(this.page);
+      const selectedDeliveryDateText = await this.getSelectedDeliveryDateText();
+      const hasSelectedDate = Boolean(
+        selectedDeliveryDateText &&
+        !DELIVERY_DATE_PLACEHOLDER.test(selectedDeliveryDateText)
+      );
+
+      if (dateSelected || hasSelectedDate) {
+        expect(
+          selectedDeliveryDateText,
+          'The delivery date button should show a selected value after the modal is confirmed'
+        ).toBeTruthy();
+        expect(selectedDeliveryDateText).not.toMatch(DELIVERY_DATE_PLACEHOLDER);
+        return;
+      }
+
+      await this.page.keyboard.press('Escape').catch(() => {});
+      await this.page.waitForTimeout(300);
     }
 
-    const selectedDeliveryDateText = await this.getSelectedDeliveryDateText();
-    expect(
-      selectedDeliveryDateText,
-      'The delivery date button should show a selected value after the modal is confirmed'
-    ).toBeTruthy();
-    expect(selectedDeliveryDateText).not.toMatch(DELIVERY_DATE_PLACEHOLDER);
+    throw new Error('The delivery date could not be selected from the home delivery selector.');
   }
 
   async getSelectedDeliveryDateText() {

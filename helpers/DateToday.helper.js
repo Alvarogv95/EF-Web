@@ -5,6 +5,25 @@ async function getLocatorText(locator, timeout = 1000) {
     return ((await locator.textContent({ timeout }).catch(() => '')) || '').trim();
 }
 
+async function hasAnySelectedDeliveryDate(page) {
+    const dateButtons = page.getByTestId('btn-activator-delivery-block-select');
+    const count = await dateButtons.count().catch(() => 0);
+
+    if (count === 0) {
+        return false;
+    }
+
+    for (let index = 0; index < count; index++) {
+        const candidate = dateButtons.nth(index);
+        const text = await getLocatorText(candidate);
+        if (Boolean(text) && !DELIVERY_DATE_PLACEHOLDER.test(text)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 async function getDeliveryDateButton(page) {
     const dateButtonByTestId = page.getByTestId('btn-activator-delivery-block-select');
     const buttonCount = await dateButtonByTestId.count().catch(() => 0);
@@ -184,100 +203,124 @@ async function selectEnabledDateOption(container) {
 async function SelectDate(page) {
     const dateButton = await getDeliveryDateButton(page);
     const dateDialog = getDeliveryDateDialog(page);
-    const dateOverlay = getDeliveryDateOverlay(page);
 
-    let container = dateDialog;
-    let isInlineSelector = false;
-    if (!(await container.isVisible().catch(() => false))) {
-        if (!(await dateButton.isVisible().catch(() => false))) {
-            return false;
-        }
-
-        await expect(dateButton, 'The delivery date button is not visible').toBeVisible({ timeout: 10000 });
-        await dateButton.click({ timeout: 5000 }).catch(() => {});
-        await dateDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
-
-        if (!(await dateDialog.isVisible().catch(() => false))) {
-            if (await dateOverlay.isVisible().catch(() => false)) {
-                container = dateOverlay;
-                isInlineSelector = true;
-            }
-
-            if (!(await container.isVisible().catch(() => false))) {
-            const inlineContainer = await getInlineDeliveryDateContainer(dateButton);
-
-                if (!inlineContainer) {
-                    return false;
-                }
-
-                container = inlineContainer;
-                isInlineSelector = true;
-            }
-        }
-    }
-
-    if (!(await container.isVisible().catch(() => false))) {
-        return false;
-    }
-
-    const selectedText = await selectEnabledDateOption(container);
-    if (!selectedText) {
-        await page.keyboard.press('Escape').catch(() => {});
-        return false;
-    }
-
-    console.log('Selected day:', selectedText);
-
-    if (!isInlineSelector && selectedText.toLowerCase().includes('otro')) {
-        await page.waitForTimeout(400);
-        const selectDay = container.locator('.v-avatar.v-theme--enviafloresTheme.bg-transparent.v-avatar--density-default.v-avatar--variant-flat.caption.cursor-pointer').first();
-        if (await selectDay.isVisible().catch(() => false)) {
-            await selectDay.click({ timeout: 5000 });
-        }
-    }
-
-    let confirmationApplied = false;
-    const confirmButton = container.getByRole('button', { name: /confirmar|aplicar|continuar|ver regalos/i }).first();
-    if (await confirmButton.isVisible().catch(() => false)) {
-        await expect(confirmButton, 'The confirmation button is not enabled').toBeEnabled({ timeout: 5000 });
-        await confirmButton.click({ force: true, timeout: 5000 });
-        confirmationApplied = true;
-    }
-
-    if (!isInlineSelector || confirmationApplied) {
-        await dateDialog.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
-    }
-
-    let updatedDateText = await getLocatorText(dateButton);
-    if (Boolean(updatedDateText) && !DELIVERY_DATE_PLACEHOLDER.test(updatedDateText)) {
+    if (await hasAnySelectedDeliveryDate(page)) {
         return true;
     }
 
-    if (!isInlineSelector) {
-        await expect
-            .poll(async () => {
-                const currentText = await getLocatorText(dateButton);
-                return Boolean(currentText) && !DELIVERY_DATE_PLACEHOLDER.test(currentText);
-            }, {
-                timeout: 8000,
-            })
-            .toBeTruthy()
-            .catch(() => {});
+    for (let attempt = 0; attempt < 3; attempt++) {
+        let container = dateDialog;
+        let isInlineSelector = false;
 
-        updatedDateText = await getLocatorText(dateButton);
+        const dialogVisible = await dateDialog.isVisible().catch(() => false);
+        if (!dialogVisible) {
+            if (!(await dateButton.isVisible().catch(() => false))) {
+                await page.waitForTimeout(350);
+                continue;
+            }
+
+            await expect(dateButton, 'The delivery date button is not visible').toBeVisible({ timeout: 10000 });
+            await dateButton.click({ timeout: 5000 }).catch(async () => {
+                await dateButton.click({ force: true, timeout: 5000 }).catch(() => {});
+            });
+            await dateDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+
+            if (!(await dateDialog.isVisible().catch(() => false))) {
+                const dateOverlay = getDeliveryDateOverlay(page);
+                if (await dateOverlay.isVisible().catch(() => false)) {
+                    container = dateOverlay;
+                    isInlineSelector = true;
+                }
+
+                if (!(await container.isVisible().catch(() => false))) {
+                    const inlineContainer = await getInlineDeliveryDateContainer(dateButton);
+                    if (!inlineContainer) {
+                        await page.keyboard.press('Escape').catch(() => {});
+                        await page.waitForTimeout(300);
+                        continue;
+                    }
+
+                    container = inlineContainer;
+                    isInlineSelector = true;
+                }
+            }
+        }
+
+        if (!(await container.isVisible().catch(() => false))) {
+            await page.waitForTimeout(300);
+            continue;
+        }
+
+        const selectedText = await selectEnabledDateOption(container);
+        if (!selectedText) {
+            await page.keyboard.press('Escape').catch(() => {});
+            await page.waitForTimeout(300);
+            continue;
+        }
+
+        console.log('Selected day:', selectedText);
+
+        if (!isInlineSelector && selectedText.toLowerCase().includes('otro')) {
+            await page.waitForTimeout(400);
+            const selectDay = container.locator('.v-avatar.v-theme--enviafloresTheme.bg-transparent.v-avatar--density-default.v-avatar--variant-flat.caption.cursor-pointer').first();
+            if (await selectDay.isVisible().catch(() => false)) {
+                await selectDay.click({ timeout: 5000 }).catch(() => {});
+            }
+        }
+
+        let confirmationApplied = false;
+        const confirmButton = container.getByRole('button', { name: /confirmar|aplicar|continuar|ver regalos/i }).first();
+        if (await confirmButton.isVisible().catch(() => false)) {
+            await expect(confirmButton, 'The confirmation button is not enabled').toBeEnabled({ timeout: 5000 });
+            await confirmButton.click({ force: true, timeout: 5000 }).catch(() => {});
+            confirmationApplied = true;
+        }
+
+        if (!isInlineSelector || confirmationApplied) {
+            await dateDialog.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+        }
+
+        let updatedDateText = await getLocatorText(dateButton);
         if (Boolean(updatedDateText) && !DELIVERY_DATE_PLACEHOLDER.test(updatedDateText)) {
             return true;
         }
-    }
 
-    if (isInlineSelector) {
-        const checkedInlineOption = container.locator('input[type="radio"]:checked').first();
-        if (await checkedInlineOption.isVisible().catch(() => false)) {
+        if (await hasAnySelectedDeliveryDate(page)) {
             return true;
         }
 
-        const selectedInlineOption = container.locator('button[disabled], button[aria-pressed="true"], button[aria-selected="true"]').filter({ hasText: /ma[ñn]ana|otro d[ií]a/i }).first();
-        return await selectedInlineOption.isVisible().catch(() => false);
+        if (!isInlineSelector) {
+            await expect
+                .poll(async () => hasAnySelectedDeliveryDate(page), {
+                    timeout: 8000,
+                })
+                .toBeTruthy()
+                .catch(() => {});
+
+            updatedDateText = await getLocatorText(dateButton);
+            if (Boolean(updatedDateText) && !DELIVERY_DATE_PLACEHOLDER.test(updatedDateText)) {
+                return true;
+            }
+
+            if (await hasAnySelectedDeliveryDate(page)) {
+                return true;
+            }
+        }
+
+        if (isInlineSelector) {
+            const checkedInlineOption = container.locator('input[type="radio"]:checked').first();
+            if (await checkedInlineOption.isVisible().catch(() => false)) {
+                return true;
+            }
+
+            const selectedInlineOption = container.locator('button[disabled], button[aria-pressed="true"], button[aria-selected="true"]').filter({ hasText: /ma[ñn]ana|otro d[ií]a/i }).first();
+            if (await selectedInlineOption.isVisible().catch(() => false)) {
+                return true;
+            }
+        }
+
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(250);
     }
 
     return false;

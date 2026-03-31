@@ -42,6 +42,22 @@ class MainCart {
     this.cartEmptyDescription = page
       .getByText(/Ll[ée]nalo de flores|Ll[ée]nalo con flores|globos|postres|plantas/i)
       .first();
+
+    // Locators de upsell (Agrega un detalle)
+    this.upsellCard = page.locator('.v-card').filter({
+      has: page.getByText(/^Agrega un detalle$/i).first(),
+    }).first();
+    this.upsellTitle = this.upsellCard.getByText(/^Agrega un detalle$/i).first();
+    this.upsellSeeMoreButton = this.upsellCard.getByRole('button', { name: /Ver m[aá]s/i }).first();
+    this.upsellProductCards = this.upsellCard.locator('.product-card');
+
+    // Modal de complementos que se abre desde "Ver más"
+    this.upsellDialog = page.locator('.v-overlay--active.v-dialog').filter({ hasText: /Complementa tu regalo/i }).first();
+    this.upsellDialogTitle = this.upsellDialog.getByText(/Complementa tu regalo/i).first();
+    this.upsellDialogCategoryButtons = this.upsellDialog.locator('.v-expansion-panel-title');
+    this.upsellDialogCloseButton = this.upsellDialog.getByRole('button', {
+      name: /cerrar ventana emergente|cerrar/i,
+    }).first();
   }
 
   async resolveCartCitySelectedLocator() {
@@ -279,7 +295,12 @@ class MainCart {
     let deliveryDateSelected = null;
 
     const attemptCheckoutNavigation = async () => {
-      await this.cartProceedToCheckoutButton.click();
+      await this.cartProceedToCheckoutButton.scrollIntoViewIfNeeded().catch(() => {});
+      try {
+        await this.cartProceedToCheckoutButton.click({ timeout: 10000 });
+      } catch {
+        await this.cartProceedToCheckoutButton.click({ force: true, timeout: 10000 }).catch(() => {});
+      }
       await dateDialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
 
       if (await dateDialog.isVisible().catch(() => false)) {
@@ -374,6 +395,57 @@ class MainCart {
     }
 
     return signals;
+  }
+
+  async validateUpsellSectionVisible() {
+    await expect(this.upsellTitle, 'The upsell title "Agrega un detalle" is not visible').toBeVisible({ timeout: 10000 });
+    await expect(this.upsellSeeMoreButton, 'The upsell button "Ver más" is not visible').toBeVisible({ timeout: 10000 });
+    await expect
+      .poll(async () => this.upsellProductCards.count().catch(() => 0), {
+        timeout: 10000,
+        message: 'Upsell section should render at least one complementary product card',
+      })
+      .toBeGreaterThan(0);
+  }
+
+  async getUpsellProductCardTexts(limit = 5) {
+    const count = await this.upsellProductCards.count().catch(() => 0);
+    const names = [];
+
+    for (let index = 0; index < Math.min(count, limit); index++) {
+      const card = this.upsellProductCards.nth(index);
+      const text = ((await card.textContent().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+      if (text) {
+        names.push(text);
+      }
+    }
+
+    return names;
+  }
+
+  async openUpsellDialog() {
+    await expect(this.upsellSeeMoreButton, 'The upsell "Ver más" button is not visible').toBeVisible({ timeout: 10000 });
+    await this.upsellSeeMoreButton.click({ timeout: 5000 }).catch(async () => {
+      await this.upsellSeeMoreButton.click({ force: true, timeout: 5000 });
+    });
+    await expect(this.upsellDialog, 'The upsell dialog did not open after clicking "Ver más"').toBeVisible({ timeout: 10000 });
+  }
+
+  async getUpsellDialogCategoryCount() {
+    return this.upsellDialogCategoryButtons.count();
+  }
+
+  async closeUpsellDialog() {
+    const closeByButton = await this.upsellDialogCloseButton.isVisible().catch(() => false);
+    if (closeByButton) {
+      await this.upsellDialogCloseButton.click({ timeout: 5000 }).catch(async () => {
+        await this.upsellDialogCloseButton.click({ force: true, timeout: 5000 });
+      });
+    } else {
+      await this.page.keyboard.press('Escape').catch(() => {});
+    }
+
+    await expect(this.upsellDialog, 'The upsell dialog should close after dismiss action').toBeHidden({ timeout: 10000 });
   }
 
   async getCurrencyAmount(locator) {

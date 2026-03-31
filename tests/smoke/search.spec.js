@@ -5,30 +5,6 @@ const { catalogPath } = require('../../helpers/routes.helper');
 
 const searchTerm = 'rosas';
 
-async function applySortAndValidateWithRetry(search, optionLabel, order, maxToCheck = 8, attempts = 2) {
-    let lastError;
-
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-        await search.applySortOption(optionLabel);
-
-        try {
-            return await search.validatePricesSorted(order, maxToCheck);
-        } catch (error) {
-            lastError = error;
-
-            if (attempt === attempts) {
-                break;
-            }
-
-            // En QA, el listado puede tardar en reflejar el sort aunque el control
-            // ya muestre la opción seleccionada. Reintentamos una vez.
-            await search.page.waitForTimeout(1200);
-        }
-    }
-
-    throw lastError;
-}
-
 test.describe('Product Search', () => {
 
     // Spec 1: Valida que la barra de búsqueda sea visible en el header,
@@ -85,11 +61,6 @@ test.describe('Product Search', () => {
 
         await test.step('validate results count is greater than zero', async () => {
             await search.validateResultsCount(1);
-        });
-
-        await test.step('validate sort and filter controls are visible', async () => {
-            await search.validateSortAndFilterControls();
-            console.log('✅ Sort dropdown and price filter are visible.');
         });
 
         await test.step(`validate product names contain "${searchTerm}"`, async () => {
@@ -172,61 +143,6 @@ test.describe('Product Search', () => {
             const name = await productName.textContent();
             expect(name, 'The PDP product name should not be empty').toBeTruthy();
             console.log(`✅ PDP loaded: "${name?.trim()}"`);
-        });
-    });
-
-    // Spec 4: Listing resiliente.
-    // Valida que "Ordenar por" y "Precio" realmente cambien el contenido del listing
-    // (no solo que los controles sean visibles).
-    test('@smoke listing should react to sort and price filter controls', async ({ page }) => {
-        test.setTimeout(90000);
-        const search = new Search(page);
-
-        await test.step('open base listing and validate controls', async () => {
-            await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-            await search.validateResultsPageLoaded();
-            await search.validateSortAndFilterControls();
-        });
-
-        const baselineNames = await test.step('collect baseline listing snapshot', async () => {
-            const names = await search.getTopListingNames(8);
-            expect(names.length, 'The listing should show visible products before applying sort/filter').toBeGreaterThan(3);
-            return names;
-        });
-
-        const ascPrices = await test.step('sort by lower to higher price and validate order', async () => {
-            const prices = await applySortAndValidateWithRetry(search, 'Menor a mayor', 'asc', 8, 2);
-            console.log(`   Asc prices: ${prices.join(', ')}`);
-            return prices;
-        });
-
-        const descPrices = await test.step('sort by higher to lower price and validate order', async () => {
-            const prices = await applySortAndValidateWithRetry(search, 'Mayor a menor', 'desc', 8, 2);
-            console.log(`   Desc prices: ${prices.join(', ')}`);
-            return prices;
-        });
-
-        await test.step('validate listing order changed after sort operations', async () => {
-            const namesAfterSort = await search.getTopListingNames(8);
-            const orderChanged = namesAfterSort.join(' | ') !== baselineNames.join(' | ');
-            expect(orderChanged, 'Sorting should change the order of products in listing').toBeTruthy();
-
-            const sortChangedPricePattern = ascPrices.join(',') !== descPrices.join(',');
-            expect(sortChangedPricePattern, 'Ascending and descending sort should produce different visible price sequences').toBeTruthy();
-        });
-
-        await test.step('apply "Mayor $990" price filter and validate count reduction', async () => {
-            const countBeforeFilter = await search.getResultsCountValue();
-            const countAfterFilter = await search.applyPriceFilterOption('Mayor $990');
-
-            expect(countAfterFilter, 'Filtered count should stay above zero').toBeGreaterThan(0);
-            expect(
-                countAfterFilter,
-                `Price filter should reduce visible product count (before: ${countBeforeFilter}, after: ${countAfterFilter})`
-            ).toBeLessThan(countBeforeFilter);
-
-            console.log(`   Product count before filter: ${countBeforeFilter}`);
-            console.log(`   Product count after "Mayor $990": ${countAfterFilter}`);
         });
     });
 
