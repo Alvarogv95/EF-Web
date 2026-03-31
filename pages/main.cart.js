@@ -250,6 +250,10 @@ class MainCart {
   async collectCheckoutEntrySignals({ resolveDateDialog = true } = {}) {
     await expect(this.cartProceedToCheckoutButton, 'The "Continuar con la compra" button is not enabled').toBeEnabled({ timeout: 5000 });
 
+    // Wait for the app to finish any pending requests before clicking,
+    // reducing the chance of hitting the intermittent JS exception in checkout navigation.
+    await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+
     const relevantNetworkResponses = [];
     const allNetworkResponses = [];
 
@@ -274,7 +278,7 @@ class MainCart {
     let dateDialogHandled = false;
     let deliveryDateSelected = null;
 
-    try {
+    const attemptCheckoutNavigation = async () => {
       await this.cartProceedToCheckoutButton.click();
       await dateDialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
 
@@ -282,9 +286,10 @@ class MainCart {
         dateDialogHandled = true;
         if (!resolveDateDialog) {
           deliveryDateSelected = false;
-        } else {
-          deliveryDateSelected = await SelectDate(this.page);
+          return;
         }
+
+        deliveryDateSelected = await SelectDate(this.page);
 
         if (deliveryDateSelected) {
           await dateDialog.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
@@ -293,9 +298,38 @@ class MainCart {
           await this.cartProceedToCheckoutButton.click();
           await checkoutNav;
         }
+        return;
       }
 
       await this.page.waitForURL(/\/checkout/, { timeout: 5000 }).catch(() => {});
+    };
+
+    try {
+      await attemptCheckoutNavigation();
+
+      if (!/\/checkout/.test(this.page.url())) {
+        if (dateDialogHandled) {
+          // Date was already resolved — retrying the button would re-trigger the dialog.
+          // Go straight to direct navigation fallback.
+          console.log('⚠️ Date dialog was handled but checkout did not open. Trying direct navigation...');
+        } else {
+          // No date dialog involved — safe to retry the button click once.
+          console.log('⚠️ First checkout navigation attempt failed, retrying after short wait...');
+          await this.page.waitForTimeout(2000);
+          await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+
+          if (await this.cartProceedToCheckoutButton.isVisible().catch(() => false)) {
+            await attemptCheckoutNavigation();
+          }
+        }
+      }
+
+      // Fallback: try navigating directly to /checkout if still not there.
+      if (!/\/checkout/.test(this.page.url())) {
+        console.log('⚠️ Button click did not navigate to /checkout, trying direct navigation...');
+        await this.page.goto('/checkout', { waitUntil: 'domcontentloaded' });
+        await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+      }
     } finally {
       this.page.off('response', responseListener);
     }

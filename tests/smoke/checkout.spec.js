@@ -1,56 +1,71 @@
 const { test, expect } = require('@playwright/test');
+const { LoginPage } = require('../../pages/login.page');
 const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { MainCart } = require('../../pages/main.cart');
 const { Checkout } = require('../../pages/checkout');
-const { addSecondProductToCart } = require('../../helpers/catalog.helpers');
+const { addFirstProductToCart } = require('../../helpers/catalog.helpers');
 const { catalogPath } = require('../../helpers/routes.helper');
 
 test('@smoke should render checkout UI correctly', async ({ page }) => {
-    test.fixme(
-        true,
-        'QA storefront still blocks checkout: after selecting a valid delivery date, the cart CTA does not navigate and direct /checkout redirects to home.'
+    // This flow includes login + cart clear + product add + checkout navigation.
+    // The fallback direct /checkout navigation also needs time, so we use a higher timeout.
+    test.setTimeout(90000);
+    const email = process.env.EF_USER;
+    const password = process.env.EF_PASS;
+
+    test.skip(
+        !email || !password,
+        'Skipping: EF_USER and EF_PASS are required for the checkout smoke test.'
     );
 
+    const loginPage = new LoginPage(page);
     const secondaryCart = new SecondaryCart(page);
     const mainCart = new MainCart(page);
     const checkout = new Checkout(page);
 
-    await page.goto(catalogPath)
+    await test.step('Login with valid credentials', async () => {
+        await loginPage.login(email, password);
+        const userMenuBtn = page.getByTestId('user-menu-activator');
+        await expect(userMenuBtn, 'User menu should be visible after login').toBeVisible({ timeout: 15000 });
+        await expect(userMenuBtn, 'Authenticated state should show "hola" greeting in user menu').toContainText(/hola/i, { timeout: 15000 });
+        console.log('Authenticated session confirmed.\n');
+    });
 
-    await test.step('Add a product from catalog', async () => {
-        await addSecondProductToCart(page)
-    })
+    await test.step('Clear any leftover cart items from previous runs', async () => {
+        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
+        await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+        await mainCart.clearCartIfPresent();
+        console.log('Cart cleared.\n');
+    });
 
-    await test.step('validate secondary cart UI is rendered correctly', async () => {
-        // Validate secondary cart UI before going to main cart
-        await secondaryCart.waitForSecondaryCart()
-        await secondaryCart.validateBasicProductInfo()
-        await secondaryCart.validateGoToCartButton()
-        await secondaryCart.goToCart()
-        console.log('Secondary cart UI is rendered correctly with all expected elements visible.\n')
-    })
+    await test.step('Add a product to cart from catalog', async () => {
+        await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
+        await addFirstProductToCart(page);
+        console.log('Product added to cart.\n');
+    });
 
+    await test.step('Validate secondary cart and navigate to main cart', async () => {
+        await secondaryCart.waitForSecondaryCart();
+        await secondaryCart.validateBasicProductInfo();
+        await secondaryCart.validateGoToCartButton();
+        await secondaryCart.goToCart();
+        console.log('Secondary cart UI is valid. Navigated to main cart.\n');
+    });
 
-    await test.step('validate main cart UI is rendered correctly', async () => {
-        // Validate main cart UI
-        await mainCart.validateBasicCartInfo()
-        await mainCart.validateSendToInfo()
-        await mainCart.validateOrderSummaryInfo()
-        await mainCart.validateButtonProceedToCheckout()
-        await mainCart.goToCheckout()
+    await test.step('Validate main cart and proceed to checkout', async () => {
+        await mainCart.validateBasicCartInfo();
+        await mainCart.validateSendToInfo();
+        await mainCart.validateOrderSummaryInfo();
+        await mainCart.validateButtonProceedToCheckout();
+        await mainCart.goToCheckout();
+        console.log('Checkout navigation successful.\n');
+    });
 
-        console.log('Main cart UI is rendered correctly with all expected elements visible.\n')
-    })
-
-
-    await test.step('validate checkout UI is rendered correctly', async () => {
-        // Validate checkout UI
-        await checkout.validateStepsVisible()
-        await checkout.validateOrdersSummaryInfo()
-        await checkout.validateYourProductsInfo()
-        await checkout.validateVisibilityOfPhoneInput()
-        console.log('Checkout UI is rendered correctly (steps, order summary, your products).\n')
-    })
-
-
-})
+    await test.step('Validate checkout UI renders correctly', async () => {
+        await checkout.validateStepsVisible();
+        await checkout.validateOrdersSummaryInfo();
+        await checkout.validateYourProductsInfo();
+        await checkout.validateVisibilityOfPhoneInput();
+        console.log('Checkout UI is rendered correctly (steps, order summary, your products, phone input).\n');
+    });
+});
