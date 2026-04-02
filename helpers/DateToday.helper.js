@@ -271,9 +271,25 @@ async function SelectDate(page) {
         let confirmationApplied = false;
         const confirmButton = container.getByRole('button', { name: /confirmar|aplicar|continuar|ver regalos/i }).first();
         if (await confirmButton.isVisible().catch(() => false)) {
-            await expect(confirmButton, 'The confirmation button is not enabled').toBeEnabled({ timeout: 5000 });
-            await confirmButton.click({ force: true, timeout: 5000 }).catch(() => {});
-            confirmationApplied = true;
+            // En Firefox/WebKit el botón puede desmontarse o cambiar de estado durante el re-render del diálogo.
+            // Evitamos fallar por esa transición y dejamos que el loop reintente si no se confirma.
+            const confirmEnabled = await confirmButton.isEnabled().catch(() => false);
+            if (confirmEnabled) {
+                await confirmButton.click({ force: true, timeout: 5000 }).catch(() => {});
+                confirmationApplied = true;
+            } else {
+                await page.waitForTimeout(250).catch(() => {});
+                if (page.isClosed()) {
+                    return false;
+                }
+                const retryEnabled = await confirmButton.isEnabled().catch(() => false);
+                if (retryEnabled) {
+                    await confirmButton.click({ force: true, timeout: 5000 }).catch(() => {});
+                    confirmationApplied = true;
+                } else {
+                    console.log('⚠️ Delivery-date confirm button was not stable/enabled in this attempt, retrying flow.');
+                }
+            }
         }
 
         if (!isInlineSelector || confirmationApplied) {

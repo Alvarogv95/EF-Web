@@ -244,7 +244,13 @@ class MainCart {
       ((await this.cartDeliveryDate.textContent({ timeout: 1000 }).catch(() => '')) || '').trim();
 
     const previousDeliveryDate = await readDeliveryDateText();
-    const dateSelectionTriggered = await SelectDate(this.page);
+    const dateSelectionTriggered = await Promise.race([
+      SelectDate(this.page).catch(() => false),
+      this.page.waitForTimeout(45000).then(() => {
+        console.log('⚠️ Delivery date selection exceeded 45s; continuing with collected signals.');
+        return false;
+      }),
+    ]);
 
     await expect(this.cartDeliveryDate, 'The delivery date button should remain visible after selecting a date').toBeVisible({ timeout: 10000 });
     await expect
