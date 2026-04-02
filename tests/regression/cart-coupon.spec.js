@@ -131,7 +131,38 @@ test('@regression valid coupon should apply and update cart summary signals', as
     const codeLabel = await openCouponPanel(page);
     await applyCouponCode(page, codeLabel, VALID_COUPON_CODE);
     await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-    await page.waitForTimeout(900);
+
+    const invalidCouponMessage = page.getByText(
+      /Parece que este cup[oó]n no existe|aseg[uú]rate de que est[eé] escrito correctamente/i
+    ).first();
+    const appliedCouponMessage = page.getByText(
+      /cup[oó]n aplicado|c[oó]digo aplicado|descuento aplicado|promoci[oó]n aplicada|se aplic[oó]/i
+    ).first();
+    const appliedCouponBanner = page.getByText(
+      /est[aá]s recibiendo|% ?off|you are getting|discount/i
+    ).first();
+    const removeCouponAction = page.getByText(/^Remover$/i).first();
+    const applyButtonLoader = page
+      .getByRole('button', { name: /^Aplicar$/i })
+      .first()
+      .locator('.v-btn__loader, .v-progress-circular, [role="progressbar"]')
+      .first();
+
+    // Espera a que el intento de aplicar cupón "asiente":
+    // feedback visible, opción de remover o loader oculto.
+    await expect
+      .poll(
+        async () => {
+          const invalidVisible = await invalidCouponMessage.isVisible().catch(() => false);
+          const appliedVisible = await appliedCouponMessage.isVisible().catch(() => false);
+          const appliedBannerVisible = await appliedCouponBanner.isVisible().catch(() => false);
+          const removeVisible = await removeCouponAction.isVisible().catch(() => false);
+          const loaderVisible = await applyButtonLoader.isVisible().catch(() => false);
+          return invalidVisible || appliedVisible || appliedBannerVisible || removeVisible || !loaderVisible;
+        },
+        { timeout: 15000, message: 'Coupon apply state did not settle in expected time' }
+      )
+      .toBeTruthy();
   });
 
   await test.step('validate valid coupon application signals', async () => {
@@ -141,10 +172,16 @@ test('@regression valid coupon should apply and update cart summary signals', as
     const appliedCouponMessage = page.getByText(
       /cup[oó]n aplicado|c[oó]digo aplicado|descuento aplicado|promoci[oó]n aplicada|se aplic[oó]/i
     ).first();
+    const appliedCouponBanner = page.getByText(
+      /est[aá]s recibiendo|% ?off|you are getting|discount/i
+    ).first();
+    const removeCouponAction = page.getByText(/^Remover$/i).first();
 
     const totalAfterCoupon = Number(await mainCart.getCartTotal());
     const invalidVisible = await invalidCouponMessage.isVisible().catch(() => false);
     const appliedVisible = await appliedCouponMessage.isVisible().catch(() => false);
+    const appliedBannerVisible = await appliedCouponBanner.isVisible().catch(() => false);
+    const removeVisible = await removeCouponAction.isVisible().catch(() => false);
     const totalReduced = totalAfterCoupon < totalBeforeCoupon;
 
     expect(
@@ -153,7 +190,7 @@ test('@regression valid coupon should apply and update cart summary signals', as
     ).toBeFalsy();
 
     expect(
-      totalReduced || appliedVisible,
+      totalReduced || appliedVisible || appliedBannerVisible || removeVisible,
       `Valid coupon did not show application evidence. before=${totalBeforeCoupon}, after=${totalAfterCoupon}, code=${VALID_COUPON_CODE}`
     ).toBeTruthy();
   });

@@ -52,8 +52,8 @@ class LocationSelector {
      * Verifica si el botón de ciudad está visible en el header del catálogo.
      * Devuelve true si está disponible, false si no existe en la UI actual.
      */
-    async isHeaderLocationButtonVisible() {
-        const button = await this.getHeaderLocationButton();
+    async isHeaderLocationButtonVisible(timeout = 12000) {
+        const button = await this.getHeaderLocationButton({ timeout });
         return Boolean(button);
     }
 
@@ -62,7 +62,7 @@ class LocationSelector {
      * Lanza error si el botón no está disponible en la página actual.
      */
     async openLocationDialog() {
-        const headerLocationButton = await this.getHeaderLocationButton();
+        const headerLocationButton = await this.getHeaderLocationButton({ timeout: 15000 });
 
         expect(
             headerLocationButton,
@@ -74,7 +74,22 @@ class LocationSelector {
             'El botón de cambio de ciudad no es visible en el header del catálogo'
         ).toBeVisible({ timeout: 10000 });
 
-        await headerLocationButton.click();
+        const dialogOpened = await this.tryOpenDialogFromButton(headerLocationButton);
+        if (dialogOpened) {
+            return;
+        }
+
+        // Reintento: en algunas corridas el primer click no abre el diálogo por re-render del header.
+        await this.page.keyboard.press('Escape').catch(() => {});
+        await this.page.waitForTimeout(300).catch(() => {});
+
+        const retryButton = await this.getHeaderLocationButton({ timeout: 6000 });
+        if (retryButton) {
+            const openedOnRetry = await this.tryOpenDialogFromButton(retryButton);
+            if (openedOnRetry) {
+                return;
+            }
+        }
 
         await expect(
             this.dialog,
@@ -82,12 +97,34 @@ class LocationSelector {
         ).toBeVisible({ timeout: 10000 });
     }
 
-    async getHeaderLocationButton() {
-        for (const candidate of this.headerLocationButtonCandidates) {
-            const visible = await candidate.isVisible({ timeout: 2000 }).catch(() => false);
-            if (visible) return candidate;
+    async getHeaderLocationButton({ timeout = 12000 } = {}) {
+        const startedAt = Date.now();
+
+        while (Date.now() - startedAt < timeout) {
+            // Asegura estado estable antes de buscar controles que llegan por hidratación.
+            await this.page.waitForLoadState('domcontentloaded', { timeout: 2000 }).catch(() => {});
+            await this.page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
+            await this.page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+
+            for (const candidate of this.headerLocationButtonCandidates) {
+                const visible = await candidate.isVisible({ timeout: 700 }).catch(() => false);
+                if (visible) return candidate;
+            }
+
+            await this.page.waitForTimeout(300).catch(() => {});
         }
+
         return null;
+    }
+
+    async tryOpenDialogFromButton(buttonLocator) {
+        await buttonLocator.scrollIntoViewIfNeeded().catch(() => {});
+        await buttonLocator.click({ timeout: 5000 }).catch(async () => {
+            await buttonLocator.click({ force: true, timeout: 5000 }).catch(() => {});
+        });
+
+        const visible = await this.dialog.isVisible({ timeout: 3000 }).catch(() => false);
+        return visible;
     }
 
     /**

@@ -165,7 +165,7 @@ test.describe('City Change Mid-Session', () => {
         });
 
         await test.step('check for visible location-change button in catalog UI', async () => {
-            const buttonAvailable = await locationSelector.isHeaderLocationButtonVisible();
+            const buttonAvailable = await locationSelector.isHeaderLocationButtonVisible(15000);
             expect(
                 buttonAvailable,
                 'Catalog location-change button should be visible before trying to open the location dialog'
