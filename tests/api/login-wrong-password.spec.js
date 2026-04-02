@@ -12,6 +12,17 @@ function resolveApiUrl(path, explicitUrl) {
   return new URL(path, process.env.API_BASE_URL).toString();
 }
 
+function normalizeStorefrontBaseUrl(rawUrl) {
+  if (!rawUrl) {
+    return null;
+  }
+
+  return rawUrl
+    .trim()
+    .replace(/[\r\n\t]/g, '')
+    .replace(/\/+$/, '');
+}
+
 function parseAuthErrorFromCallbackUrl(callbackUrl) {
   try {
     const parsedUrl = new URL(callbackUrl);
@@ -76,7 +87,7 @@ test.describe('Login API - Contraseña Incorrecta', () => {
     }
 
     // Modo 2: auth del storefront (Auth.js) cuando no hay API legacy configurada.
-    const storefrontBaseUrl = process.env.BASE_URL;
+    const storefrontBaseUrl = normalizeStorefrontBaseUrl(process.env.BASE_URL);
     test.skip(
       !storefrontBaseUrl || !loginEmail,
       'Set BASE_URL and API_LOGIN_EMAIL (or EF_USER) to run storefront wrong-password login.'

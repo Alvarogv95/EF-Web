@@ -12,6 +12,17 @@ function resolveApiUrl(path, explicitUrl) {
   return new URL(path, process.env.API_BASE_URL).toString();
 }
 
+function normalizeStorefrontBaseUrl(rawUrl) {
+  if (!rawUrl) {
+    return null;
+  }
+
+  return rawUrl
+    .trim()
+    .replace(/[\r\n\t]/g, '')
+    .replace(/\/+$/, '');
+}
+
 test.describe('Login API', () => {
   test('L01 - Login exitoso', async ({ request, page }) => {
     const loginEmail = process.env.API_LOGIN_EMAIL || process.env.EF_USER;
@@ -54,7 +65,7 @@ test.describe('Login API', () => {
     }
 
     // Modo 2: auth del storefront (Auth.js) usando el contexto del browser.
-    const storefrontBaseUrl = process.env.BASE_URL;
+    const storefrontBaseUrl = normalizeStorefrontBaseUrl(process.env.BASE_URL);
     test.skip(
       !storefrontBaseUrl || !loginEmail || !loginPassword,
       'Set BASE_URL and API_LOGIN_EMAIL/API_LOGIN_PASSWORD (or EF_USER/EF_PASS) to run storefront auth login.'
