@@ -122,15 +122,21 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
     });
 
     test('SS04 - after PUT with future date, cart reflects the selected date', async () => {
-        const cartRes = await sharedPage.request.get('/api/shopping-cart');
-        expect(cartRes.status()).toBe(200);
-        const cart = await cartRes.json();
+        // Poll the cart up to ~3 s — the PUT write may not be instantly visible
+        // on a subsequent GET due to server-side async processing.
+        let cart;
+        await expect.poll(async () => {
+            const cartRes = await sharedPage.request.get('/api/shopping-cart');
+            expect(cartRes.status()).toBe(200);
+            cart = await cartRes.json();
+            return cart.delivery_data?.date !== null;
+        }, {
+            message: 'delivery_data.date should be non-null after PUT with a valid date',
+            timeout: 5000,
+            intervals: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500],
+        }).toBe(true);
 
         expect(cart, 'Cart should have "delivery_data"').toHaveProperty('delivery_data');
-        expect(
-            cart.delivery_data.date,
-            'delivery_data.date should be set after PUT with a valid date'
-        ).not.toBeNull();
         expect(
             typeof cart.delivery_data.date,
             'delivery_data.date should be a string'

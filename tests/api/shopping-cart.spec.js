@@ -1,6 +1,5 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../pages/login.page');
-const { SecondaryCart } = require('../../pages/components/secondary.cart');
 const { MainCart } = require('../../pages/main.cart');
 const { addFirstProductToCart } = require('../../helpers/catalog.helpers');
 const { catalogPath } = require('../../helpers/routes.helper');
@@ -108,17 +107,27 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         const password = process.env.EF_PASS;
         test.skip(!email || !password, 'EF_USER and EF_PASS are required for authenticated cart tests');
 
-        const secondaryCart = new SecondaryCart(page);
-
         await loginAndClearCart(page);
 
-        // Add a product via UI so the cart is populated
+        // Add a product via UI so the cart is populated.
+        // We do NOT wait for the secondary cart overlay here — the overlay is a UI
+        // concern and may already be gone by the time we check it.  Instead we poll
+        // the API directly until the cart reflects at least one product.
         await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
         await addFirstProductToCart(page);
-        await secondaryCart.waitForSecondaryCart();
 
-        // Now validate the API response with the authenticated session
-        const body = await getCartJson(page.request);
+        // Poll until the API cart reflects the added product (max ~5 s)
+        let body;
+        await expect.poll(async () => {
+            const res = await page.request.get(CART_ENDPOINT);
+            if (res.status() !== 200) return false;
+            body = await res.json();
+            return body.products?.count > 0;
+        }, {
+            message: 'Cart should have at least 1 product after add-to-cart',
+            timeout: 8000,
+            intervals: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500],
+        }).toBe(true);
 
         expect(body.products.count, 'Cart should have at least 1 product').toBeGreaterThanOrEqual(1);
         expect(body.products.items.length, 'products.items should not be empty').toBeGreaterThan(0);
@@ -163,15 +172,23 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         const password = process.env.EF_PASS;
         test.skip(!email || !password, 'EF_USER and EF_PASS are required for authenticated cart tests');
 
-        const secondaryCart = new SecondaryCart(page);
-
         await loginAndClearCart(page);
 
         await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
         await addFirstProductToCart(page);
-        await secondaryCart.waitForSecondaryCart();
 
-        const body = await getCartJson(page.request);
+        // Poll the API until the cart reflects the added product
+        let body;
+        await expect.poll(async () => {
+            const res = await page.request.get(CART_ENDPOINT);
+            if (res.status() !== 200) return false;
+            body = await res.json();
+            return body.products?.count > 0;
+        }, {
+            message: 'Cart should have at least 1 product after add-to-cart',
+            timeout: 8000,
+            intervals: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500],
+        }).toBe(true);
 
         // total = subtotal - discount
         expect(
