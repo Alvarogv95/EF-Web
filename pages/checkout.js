@@ -140,11 +140,35 @@ class Checkout {
     }
 
     async selectOxxoPayment() {
-        if (await this.oxxoPaymentButton.isVisible().catch(() => false)) {
-            await this.oxxoPaymentButton.click();
+        const oxxoOptionVisible = await expect
+            .poll(
+                async () => {
+                    const buttonVisible = await this.oxxoPaymentButton.isVisible().catch(() => false);
+                    const radioVisible = await this.oxxoPaymentRadio.isVisible().catch(() => false);
+                    return buttonVisible || radioVisible;
+                },
+                {
+                    timeout: 15000,
+                    message: 'OXXO payment option is not visible. Checkout may not be on the payment step yet.',
+                }
+            )
+            .toBeTruthy()
+            .then(() => true)
+            .catch(() => false);
+
+        if (!oxxoOptionVisible) {
+            throw new Error('Could not select OXXO because payment options were not rendered.');
         }
 
-        await this.oxxoPaymentRadio.check({ force: true });
+        if (await this.oxxoPaymentButton.isVisible().catch(() => false)) {
+            await this.oxxoPaymentButton.click({ timeout: 5000 }).catch(async () => {
+                await this.oxxoPaymentButton.click({ force: true, timeout: 5000 }).catch(() => {});
+            });
+        }
+
+        await this.oxxoPaymentRadio.check({ force: true, timeout: 5000 }).catch(async () => {
+            await this.oxxoPaymentRadio.click({ force: true, timeout: 5000 });
+        });
         await expect(this.oxxoPaymentDescription, 'The OXXO payment instructions are not visible').toBeVisible({ timeout: 10000 });
     }
     
