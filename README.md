@@ -1,6 +1,6 @@
 # QA---EnviaFlores
 
-Framework de automatización con Playwright para EnviaFlores.
+Framework de automatización con Playwright del sitio Web EnviaFlores.
 
 ## Requisitos
 
