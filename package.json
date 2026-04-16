@@ -8,7 +8,7 @@
     "test:smoke": "playwright test tests/smoke",
     "test:smoke:chromium": "playwright test tests/smoke --project=chromium",
     "test:api": "playwright test tests/api --project=chromium",
-    "test:shipping": "playwright test tests/smoke/shipping-selector.spec.js --project=chromium",
+    "test:shipping": "playwright test tests/smoke/location/shipping-selector.spec.js --project=chromium",
     "report": "playwright show-report"
   },
   "repository": {
