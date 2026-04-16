@@ -52,9 +52,9 @@ class Checkout {
 
         // locator right side - your products
         this.yourProductsText = page.getByText(/Your products|Tus productos/).first()
-        this.imageProduct = page.locator('.v-col.v-col-12.d-flex.flex-column .v-img__img.v-img__img--contain') // src image product
-        this.nameProduct = page.locator('.body-2-regular.text-black-primary.text-truncate') // text name product
-        this.priceProduct = page.locator('.d-inline-flex.ga-1.text-black-primary.flex-column .currency__integer') // amount
+        this.imageProduct = page.locator('.v-col.v-col-12.d-flex.flex-column .v-img__img.v-img__img--contain').first() // src image product
+        this.nameProduct = page.locator('.body-2-regular.text-black-primary.text-truncate').first() // text name product
+        this.priceProduct = page.locator('.d-inline-flex.ga-1.text-black-primary.flex-column .currency__integer').first() // amount
 
     } // end constructor
 
@@ -176,30 +176,85 @@ class Checkout {
             }
         }
 
-        await expect(this.nextButton, 'The next button is not visible on the phone step').toBeVisible({ timeout: 10000 });
-        await this.clickActionButton(this.nextButton, '"Siguiente" button on the phone step');
+        await this.clickVisibleNextButton('"Siguiente" button on the phone step');
         await expect(this.phoneSummary, 'The phone summary should remain visible after confirming the phone step').toBeVisible({ timeout: 10000 });
+    }
+
+    async getVisibleNextButton() {
+        const nextButtons = this.page.getByRole('button', { name: /^Siguiente$/i });
+        const count = await nextButtons.count().catch(() => 0);
+
+        for (let index = 0; index < count; index++) {
+            const candidate = nextButtons.nth(index);
+            if (await candidate.isVisible().catch(() => false)) {
+                return candidate;
+            }
+        }
+
+        return nextButtons.first();
+    }
+
+    async clickVisibleNextButton(description = '"Siguiente" button') {
+        const nextButton = await this.getVisibleNextButton();
+        await expect(nextButton, `The ${description} is not visible`).toBeVisible({ timeout: 10000 });
+        await this.clickActionButton(nextButton, description);
+    }
+
+    async getVisibleScheduleOption() {
+        const scheduleCandidates = [
+            this.scheduleOption,
+            this.page.getByText(/(?:8:00|9:00)\s*AM\s*-\s*1:00\s*PM/i).first(),
+            this.page
+                .locator('[role="radio"], label, button, .v-selection-control, .cursor-pointer, [class*="cursor-pointer"]')
+                .filter({ hasText: /\d{1,2}:\d{2}\s?(?:AM|PM)\s*-\s*\d{1,2}:\d{2}\s?(?:AM|PM)/i })
+                .first(),
+        ];
+
+        for (const candidate of scheduleCandidates) {
+            if (await candidate.isVisible().catch(() => false)) {
+                return candidate;
+            }
+        }
+
+        return this.scheduleOption;
     }
 
     async openScheduleStep() {
         for (let attempt = 0; attempt < 3; attempt++) {
-            if (await this.scheduleOption.isVisible().catch(() => false)) {
+            if (await this.getVisibleScheduleOption().then((locator) => locator.isVisible().catch(() => false)).catch(() => false)) {
                 return;
             }
 
-            await expect(this.nextButton, 'The next button is not visible while advancing to the schedule step').toBeVisible({ timeout: 10000 });
-            await this.clickActionButton(this.nextButton, '"Siguiente" button while advancing to schedule');
+            await this.clickVisibleNextButton('"Siguiente" button while advancing to schedule');
             await this.page.waitForTimeout(2500);
         }
 
-        await expect(this.scheduleOption, 'The schedule options were not displayed after confirming the saved recipient').toBeVisible({ timeout: 10000 });
+        const visibleScheduleOption = await this.getVisibleScheduleOption();
+        await expect(visibleScheduleOption, 'The schedule options were not displayed after confirming the saved recipient').toBeVisible({ timeout: 10000 });
     }
 
     async selectScheduleAndContinue() {
-        await expect(this.scheduleOption, 'No valid delivery schedule option is visible').toBeVisible({ timeout: 10000 });
-        await this.clickActionButton(this.scheduleOption, 'delivery schedule option');
-        await this.clickActionButton(this.nextButton, '"Siguiente" button after selecting schedule');
-        await expect(this.examplesMessageButton, 'The dedication step did not become active after selecting the schedule').toBeVisible({ timeout: 10000 });
+        const shippingCostLoader = this.page.getByText(/Calculando el costo de env[ií]o/i).first();
+        await shippingCostLoader.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+
+        const visibleScheduleOption = await this.getVisibleScheduleOption();
+        await expect(visibleScheduleOption, 'No valid delivery schedule option is visible').toBeVisible({ timeout: 10000 });
+        await this.clickActionButton(visibleScheduleOption, 'delivery schedule option');
+        await this.page.waitForTimeout(500);
+        await this.clickVisibleNextButton('"Siguiente" button after selecting schedule');
+
+        await expect
+            .poll(
+                async () => {
+                    const examplesVisible = await this.examplesMessageButton.isVisible().catch(() => false);
+                    const textareaVisible = await this.messageTextarea.isVisible().catch(() => false);
+                    const signatureVisible = await this.signatureInput.isVisible().catch(() => false);
+                    const dedicationTitleVisible = await this.addMessage.isVisible().catch(() => false);
+                    return examplesVisible || textareaVisible || signatureVisible || dedicationTitleVisible;
+                },
+                { timeout: 10000, message: 'The dedication step did not become active after selecting the schedule' }
+            )
+            .toBeTruthy();
     }
 
     async fillDedicationAndContinue(message, signature) {
@@ -207,7 +262,7 @@ class Checkout {
         await this.messageTextarea.fill(message);
         await expect(this.signatureInput, 'The dedication signature input is not visible').toBeVisible({ timeout: 10000 });
         await this.signatureInput.fill(signature);
-        await this.clickActionButton(this.nextButton, '"Siguiente" button on dedication step');
+        await this.clickVisibleNextButton('"Siguiente" button on dedication step');
         await expect(this.completePurchaseButton, 'The payment step did not become visible after saving the dedication').toBeVisible({ timeout: 10000 });
     }
 

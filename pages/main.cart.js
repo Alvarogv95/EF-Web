@@ -506,6 +506,20 @@ class MainCart {
     return (await this.cartProductName.textContent())?.trim();
   }
 
+  async getCartProductNames() {
+    const itemCount = await this.containerItems.count().catch(() => 0);
+    const productNames = [];
+
+    for (let index = 0; index < itemCount; index++) {
+      const productName = ((await this.containerItems.nth(index).locator('p').first().textContent().catch(() => '')) || '').trim();
+      if (productName) {
+        productNames.push(productName);
+      }
+    }
+
+    return productNames;
+  }
+
   async getCartProductAmount() {
     return this.getCurrencyAmount(this.cartProductAmount);
   }

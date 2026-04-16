@@ -10,6 +10,7 @@ const ADDRESS_MARKER_STREET = 'QA CRUD Calle 9001';
 const ADDRESS_MARKER_NUMBER = '123';
 const ADDRESS_MARKER_NEIGHBORHOOD = 'QA Colonia';
 const ADDRESS_MARKER_ZIP = '64000';
+const CREATED_RECIPIENT_NAME = 'QA CRUD Nombre';
 const UPDATED_RECIPIENT_NAME = 'QA CRUD Destinatario';
 
 function generateRandomPhone10Digits() {
@@ -25,9 +26,20 @@ async function waitBetweenSteps(page, ms = 1500) {
 }
 
 async function clickSafe(locator) {
-  await locator.click({ timeout: 5000 }).catch(async () => {
-    await locator.click({ force: true, timeout: 5000 }).catch(() => {});
-  });
+  await locator.scrollIntoViewIfNeeded().catch(() => {});
+
+  const clickedNormally = await locator.click({ timeout: 5000 }).then(() => true).catch(() => false);
+  if (clickedNormally) {
+    return;
+  }
+
+  const clickedForced = await locator.click({ force: true, timeout: 5000 }).then(() => true).catch(() => false);
+  if (clickedForced) {
+    return;
+  }
+
+  await locator.focus().catch(() => {});
+  await locator.press('Enter').catch(() => {});
 }
 
 async function replacePhoneInputValue(phoneInput, valueToType) {
@@ -40,21 +52,80 @@ async function replacePhoneInputValue(phoneInput, valueToType) {
   await phoneInput.type(valueToType, { delay: 60 });
 }
 
+function getAddressDrawerSignals(page) {
+  return {
+    title: page.getByText(/Direcciones de envío/i).first(),
+    searchInput: page.getByPlaceholder(/Busca por destinatario, ciudad o estado/i).first(),
+    addNewAddressButton: page.getByRole('button', { name: /Agregar una nueva dirección/i }).first(),
+  };
+}
+
+async function isAddressDrawerOpen(page) {
+  const { title, searchInput, addNewAddressButton } = getAddressDrawerSignals(page);
+  const visibilitySignals = await Promise.all([
+    title.isVisible().catch(() => false),
+    searchInput.isVisible().catch(() => false),
+    addNewAddressButton.isVisible().catch(() => false),
+  ]);
+
+  return visibilitySignals.some(Boolean);
+}
+
 async function closeAddressDrawerIfOpen(page) {
-  const closeDrawerButton = page
-    .getByRole('button', { name: /Botón cerrar ventana deslizante/i })
-    .first();
-  if (await closeDrawerButton.isVisible().catch(() => false)) {
-    await closeDrawerButton.click().catch(() => {});
-    await page.waitForTimeout(900);
+  const drawerOpen = await isAddressDrawerOpen(page);
+  if (!drawerOpen) {
+    return false;
   }
+
+  const closeDrawerButton = page.getByRole('button', { name: /Botón cerrar ventana deslizante/i }).first();
+  const closeVisible = await closeDrawerButton.isVisible().catch(() => false);
+  if (!closeVisible) {
+    return false;
+  }
+
+  await clickSafe(closeDrawerButton);
+  await expect
+    .poll(async () => isAddressDrawerOpen(page), {
+      timeout: 10000,
+      message: 'Address drawer should close after clicking the close button',
+    })
+    .toBe(false)
+    .catch(() => {});
+
+  await page.waitForTimeout(600);
+  return true;
 }
 
 async function openAddressDrawer(checkout, page) {
-  await closeAddressDrawerIfOpen(page);
   await expect(checkout.changeRecipientButton).toBeVisible({ timeout: 10000 });
-  await clickSafe(checkout.changeRecipientButton);
-  await expect(page.getByText(/Direcciones de envío/i).first()).toBeVisible({ timeout: 10000 });
+
+  if (await isAddressDrawerOpen(page)) {
+    return;
+  }
+
+  await closeAddressDrawerIfOpen(page);
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await clickSafe(checkout.changeRecipientButton);
+
+    const drawerOpened = await expect
+      .poll(async () => isAddressDrawerOpen(page), {
+        timeout: 10000,
+        message: 'Checkout should open the address drawer after clicking "Cambiar"',
+      })
+      .toBe(true)
+      .then(() => true)
+      .catch(() => false);
+
+    if (drawerOpened) {
+      return;
+    }
+
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(700);
+  }
+
+  throw new Error('Address drawer did not open after clicking "Cambiar".');
 }
 
 async function searchAddressInDrawer(page, searchTerm) {
@@ -112,6 +183,49 @@ async function fillNewAddressForm(page, recipientName, recipientPhone) {
   await expect(continueButton).toBeVisible({ timeout: 10000 });
   await expect(continueButton).toBeEnabled({ timeout: 10000 });
   await clickSafe(continueButton);
+}
+
+async function resolveAddressSubmitPostAction(page, checkout, expectedSummaryPattern) {
+  const confirmAddressDialog = page.getByText(/Confirma la dirección/i).first();
+  const confirmAddressButton = page.getByRole('button', { name: /Confirmar dirección/i }).last();
+  const drawerSearchInput = page.getByPlaceholder(/Busca por destinatario, ciudad o estado/i).first();
+  const recipientFormTitle = page.getByText(/Nuevo destinatario/i).first();
+  const continueButton = page.getByRole('button', { name: /^Continuar$/i }).last();
+
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const dialogVisible = await confirmAddressDialog.isVisible().catch(() => false);
+    if (dialogVisible) {
+      await expect(confirmAddressButton).toBeVisible({ timeout: 15000 });
+      await expect(confirmAddressButton).toBeEnabled({ timeout: 15000 });
+      await clickSafe(confirmAddressButton);
+      await expect(confirmAddressDialog).toBeHidden({ timeout: 20000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      continue;
+    }
+
+    const summaryRecipientText = (await checkout.destinatario.first().textContent().catch(() => '') || '').trim();
+    const summaryAddressText = (await checkout.direcccionDestinatario.first().textContent().catch(() => '') || '').trim();
+    const summaryText = `${summaryRecipientText} ${summaryAddressText}`.trim();
+    if (expectedSummaryPattern.test(summaryText)) {
+      return 'summary-updated';
+    }
+
+    const drawerListVisible = await drawerSearchInput.isVisible().catch(() => false);
+    if (drawerListVisible) {
+      return 'drawer-list';
+    }
+
+    const recipientFormStillVisible = await recipientFormTitle.isVisible().catch(() => false);
+    if (recipientFormStillVisible) {
+      const continueStillVisible = await continueButton.isVisible().catch(() => false);
+      if (continueStillVisible && attempt > 0 && attempt % 4 === 0) {
+        await clickSafe(continueButton);
+      }
+    }
+
+    await page.waitForTimeout(1500);
+  }
+  throw new Error('Address submit did not reach the drawer list or update the shipping summary after submit.');
 }
 
 async function ensureShippingSummaryContainsAddressMarker(checkout, page) {
@@ -256,8 +370,12 @@ test('@regression checkout address CRUD contract from shipping step', async ({ p
   });
 
   await test.step('create or reuse qa address and select it', async () => {
-    await searchAddressInDrawer(page, ADDRESS_MARKER_STREET);
-    const existingAddressVisible = await page.getByText(new RegExp(ADDRESS_MARKER_STREET, 'i')).first().isVisible().catch(() => false);
+    await searchAddressInDrawer(page, CREATED_RECIPIENT_NAME);
+    const existingAddressVisible = await page
+      .getByText(new RegExp(CREATED_RECIPIENT_NAME, 'i'))
+      .first()
+      .isVisible()
+      .catch(() => false);
 
     if (existingAddressVisible) {
       await selectFirstVisibleAddressAndConfirm(page);
@@ -270,18 +388,14 @@ test('@regression checkout address CRUD contract from shipping step', async ({ p
 
     await fillNewAddressForm(
       page,
-      'QA CRUD Nombre',
+      CREATED_RECIPIENT_NAME,
       generateRandomPhone10Digits()
     );
 
-    const listSearchVisible = await page
-      .getByPlaceholder(/Busca por destinatario, ciudad o estado/i)
-      .first()
-      .isVisible()
-      .catch(() => false);
+    const creationOutcome = await resolveAddressSubmitPostAction(page, checkout, new RegExp(ADDRESS_MARKER_ZIP, 'i'));
 
-    if (listSearchVisible) {
-      await searchAddressInDrawer(page, ADDRESS_MARKER_STREET);
+    if (creationOutcome === 'drawer-list') {
+      await searchAddressInDrawer(page, CREATED_RECIPIENT_NAME);
       await selectFirstVisibleAddressAndConfirm(page);
     }
 
@@ -290,7 +404,7 @@ test('@regression checkout address CRUD contract from shipping step', async ({ p
 
   await test.step('update recipient using same-address flow', async () => {
     await openAddressDrawer(checkout, page);
-    await searchAddressInDrawer(page, ADDRESS_MARKER_STREET);
+    await searchAddressInDrawer(page, CREATED_RECIPIENT_NAME);
 
     const sameAddressButton = page.getByRole('button', { name: /Misma dirección, diferente destinatario/i }).first();
     await expect(
@@ -307,6 +421,12 @@ test('@regression checkout address CRUD contract from shipping step', async ({ p
     await expect(continueButton).toBeEnabled({ timeout: 10000 });
     await clickSafe(continueButton);
 
+    const updateOutcome = await resolveAddressSubmitPostAction(page, checkout, new RegExp(UPDATED_RECIPIENT_NAME, 'i'));
+    if (updateOutcome === 'drawer-list') {
+      await searchAddressInDrawer(page, UPDATED_RECIPIENT_NAME);
+      await selectFirstVisibleAddressAndConfirm(page);
+    }
+
     await closeAddressDrawerIfOpen(page);
     await expect(checkout.destinatario.first()).toContainText(new RegExp(UPDATED_RECIPIENT_NAME, 'i'), {
       timeout: 10000,
@@ -315,7 +435,7 @@ test('@regression checkout address CRUD contract from shipping step', async ({ p
 
   await test.step('delete capability check in checkout drawer', async () => {
     await openAddressDrawer(checkout, page);
-    await searchAddressInDrawer(page, ADDRESS_MARKER_STREET);
+    await searchAddressInDrawer(page, UPDATED_RECIPIENT_NAME);
 
     const deleteButtons = page.getByRole('button', { name: /Eliminar|Borrar|Quitar|Remover/i });
     const deleteVisible = await deleteButtons.first().isVisible().catch(() => false);
@@ -336,8 +456,12 @@ test('@regression checkout address CRUD contract from shipping step', async ({ p
       await clickSafe(confirmDeleteButton);
     }
 
-    await searchAddressInDrawer(page, ADDRESS_MARKER_STREET);
-    const markerStillVisible = await page.getByText(new RegExp(ADDRESS_MARKER_STREET, 'i')).first().isVisible().catch(() => false);
+    await searchAddressInDrawer(page, UPDATED_RECIPIENT_NAME);
+    const markerStillVisible = await page
+      .getByText(new RegExp(UPDATED_RECIPIENT_NAME, 'i'))
+      .first()
+      .isVisible()
+      .catch(() => false);
     expect(markerStillVisible, 'Address marker should disappear after delete action').toBeFalsy();
   });
 });

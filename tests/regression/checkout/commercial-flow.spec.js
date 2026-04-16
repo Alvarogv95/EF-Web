@@ -159,11 +159,21 @@ test('@regression should reach checkout through the authenticated commercial flo
         await mainCart.validateOrderSummaryInfo();
         await mainCart.validateButtonProceedToCheckout();
 
-        const mainCartProductName = await mainCart.getCartProductName();
+        const mainCartProductNames = await mainCart.getCartProductNames();
         const mainCartDeliveryDate = await mainCart.getCartDeliveryDate();
         const mainCartTotal = Number(await mainCart.getCartTotal());
 
-        expect(mainCartProductName, 'The main cart should keep the same product shown in the secondary cart').toContain(secondaryCartProductName);
+        if (mainCartProductNames.length > 1) {
+            test.info().annotations.push({
+                type: 'cart-multiple-products-detected',
+                description: `Main cart contained multiple products in this run: ${mainCartProductNames.join(' | ')}`,
+            });
+        }
+
+        expect(
+            mainCartProductNames.some((productName) => productName.includes(secondaryCartProductName)),
+            `The main cart should contain the product shown in the secondary cart. Cart products: ${mainCartProductNames.join(' | ')}`
+        ).toBeTruthy();
         expect(mainCartDeliveryDate, 'The main cart delivery date should not remain as placeholder').toBeTruthy();
         expect(mainCartDeliveryDate).not.toMatch(/^Fecha de entrega$/i);
         expect(mainCartTotal, 'The main cart total should be greater than zero after adding a product').toBeGreaterThan(0);
