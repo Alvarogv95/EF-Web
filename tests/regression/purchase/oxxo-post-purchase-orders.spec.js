@@ -50,6 +50,28 @@ function extractAmountInteger(rawText) {
   return hasDecimalSuffix && rawDigits.length > 2 ? rawDigits.slice(0, -2) : rawDigits;
 }
 
+function extractCurrencyAmountInteger(rawText) {
+  const text = String(rawText || '');
+  const currencyLikeMatches = [
+    text.match(/\$\s*[\d.,\s]+/),
+    text.match(/\b\d{1,3}(?:[\s,.]\d{3})+(?:[.,]\d{2})?\b/),
+    text.match(/\b\d+[.,]\d{2}\b/),
+  ];
+
+  for (const candidate of currencyLikeMatches) {
+    if (!candidate) {
+      continue;
+    }
+
+    const parsed = extractAmountInteger(candidate[0]);
+    if (parsed) {
+      return normalizeAmountIntegerString(parsed);
+    }
+  }
+
+  return '';
+}
+
 function normalizeAmountIntegerString(value) {
   const digits = String(value || '').replace(/\D/g, '');
   if (!digits) {
@@ -75,6 +97,60 @@ function extractCurrencyIntegersFromText(rawText) {
   }
 
   return [...normalized];
+}
+
+function toIntAmount(value) {
+  if (value === '' || value === null || value === undefined) {
+    return NaN;
+  }
+
+  const number = Number(String(value).replace(/[^\d]/g, ''));
+  return Number.isFinite(number) ? number : NaN;
+}
+
+function isSummaryLikeLabel(line) {
+  return /^(subtotal|descuento|envio|envío|total|monto a pagar)$/i.test(normalizeText(line));
+}
+
+function extractAmountNearLabel(lines, labelRegex, { maxLookahead = 8, allowGratisZero = false } = {}) {
+  const labelIndex = lines.findIndex((line) => labelRegex.test(line));
+  if (labelIndex < 0) {
+    return '';
+  }
+
+  let currencyMarkerSeen = false;
+  for (let index = labelIndex + 1; index < Math.min(lines.length, labelIndex + maxLookahead + 1); index++) {
+    const candidate = String(lines[index] || '').trim();
+    if (!candidate) {
+      continue;
+    }
+
+    if (isSummaryLikeLabel(candidate)) {
+      break;
+    }
+
+    if (allowGratisZero && /gratis|free/i.test(candidate)) {
+      return '0';
+    }
+
+    if (candidate.includes('$')) {
+      currencyMarkerSeen = true;
+      const inlineCurrencyAmount = extractCurrencyAmountInteger(candidate);
+      if (inlineCurrencyAmount) {
+        return inlineCurrencyAmount;
+      }
+      continue;
+    }
+
+    if (currencyMarkerSeen) {
+      const amountAfterCurrency = extractAmountInteger(candidate);
+      if (amountAfterCurrency) {
+        return normalizeAmountIntegerString(amountAfterCurrency);
+      }
+    }
+  }
+
+  return '';
 }
 
 function getValueAfterLabel(lines, labelRegex, { maxLookahead = 6 } = {}) {
@@ -118,6 +194,15 @@ function extractTotalIntegerFromLines(lines) {
   }
 
   return normalizeAmountIntegerString(numberChunks.join(''));
+}
+
+function extractTotalsContract(lines) {
+  const subtotal = extractAmountNearLabel(lines, /^subtotal$/i);
+  const discount = extractAmountNearLabel(lines, /^descuento$/i);
+  const shipping = extractAmountNearLabel(lines, /^env[ií]o$/i, { allowGratisZero: true });
+  const total = extractAmountNearLabel(lines, /^total$/i) || extractAmountNearLabel(lines, /monto a pagar/i);
+
+  return { subtotal, discount, shipping, total };
 }
 
 function extractReferenceValueFromLines(lines) {
@@ -180,6 +265,91 @@ function extractPostPurchaseDateAndSchedule(lines) {
     : dateScheduleText.trim();
 
   return { date, schedule };
+}
+
+function extractSectionLines(lines, startRegex, endRegexes = []) {
+  const startIndex = lines.findIndex((line) => startRegex.test(line));
+  if (startIndex < 0) {
+    return [];
+  }
+
+  const sectionLines = [];
+  for (let index = startIndex + 1; index < lines.length; index++) {
+    const candidate = String(lines[index] || '').trim();
+    if (!candidate) {
+      continue;
+    }
+
+    if (endRegexes.some((regex) => regex.test(candidate))) {
+      break;
+    }
+
+    sectionLines.push(candidate);
+  }
+
+  return sectionLines;
+}
+
+function extractShippingDetails(lines) {
+  const shippingLines = extractSectionLines(lines, /^Datos de env[ií]o$/i, [
+    /^Fecha y horario$/i,
+    /^Dedicatoria$/i,
+    /^Ayuda con el pedido$/i,
+    /^Tus productos$/i,
+    /^Resumen del pedido$/i,
+  ]);
+
+  const recipientName = shippingLines[0] || '';
+  const addressLines = [];
+  let phone = '';
+
+  for (const line of shippingLines.slice(1)) {
+    const digits = line.replace(/\D/g, '');
+    if (!phone && digits.length >= 9) {
+      phone = line;
+      continue;
+    }
+
+    addressLines.push(line);
+  }
+
+  return {
+    recipientName,
+    addressLines,
+    addressText: addressLines.join(' ').trim(),
+    phone,
+  };
+}
+
+function extractDedicationDetails(lines) {
+  const dedicationLines = extractSectionLines(lines, /^Dedicatoria$/i, [
+    /^Ayuda con el pedido$/i,
+    /^Ocultar pedido$/i,
+    /^Cancelar pedido$/i,
+    /^Tus productos$/i,
+    /^Resumen del pedido$/i,
+  ]);
+
+  return {
+    message: dedicationLines[0] || '',
+    signature: dedicationLines[1] || '',
+    lines: dedicationLines,
+  };
+}
+
+function extractProductDetails(lines) {
+  const productLines = extractSectionLines(lines, /^Tus productos$/i, [/^Resumen del pedido$/i]);
+  const quantityLine = productLines.find((line) => /cantidad/i.test(line)) || '';
+  const skuLine = productLines.find((line) => /^sku:/i.test(line)) || '';
+  const productAmounts = extractCurrencyIntegersFromText(productLines.join(' '));
+
+  return {
+    name: productLines[0] || '',
+    quantity: quantityLine.replace(/\D/g, ''),
+    sku: skuLine.replace(/^sku:\s*/i, '').trim(),
+    price: productAmounts[0] || '',
+    lines: productLines,
+  };
 }
 
 async function clickSafe(locator) {
@@ -247,6 +417,21 @@ async function getVisibleLines(page) {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
+}
+
+async function collectCheckoutShippingSummary(checkout) {
+  const recipientName = ((await checkout.destinatario.first().textContent().catch(() => '')) || '').trim();
+  const addressLines = (await checkout.direcccionDestinatario.evaluateAll((elements) => {
+    return elements
+      .map((element) => (element.textContent || '').trim())
+      .filter(Boolean);
+  }).catch(() => [])) || [];
+
+  return {
+    recipientName,
+    addressLines,
+    addressText: addressLines.join(' ').trim(),
+  };
 }
 
 async function collectVisibleOrdersSnapshot(ordersPage) {
@@ -330,7 +515,9 @@ function scoreOrderCandidate(orderSnapshot, baselineOrderNumbers, { referenceVal
 // Validar contrato post-compra OXXO en "Mis pedidos" y en "Detalle del pedido":
 // 1) se crea un pedido nuevo tras completar compra
 // 2) el pedido nuevo refleja señales comerciales clave en la lista
-// 3) al abrir detalle coinciden numero de pedido, estatus, total, referencia, fecha y horario.
+// 3) al abrir detalle coinciden numero de pedido, estatus, producto, cantidad,
+//    destinatario, dirección, dedicatoria, método de pago, resumen económico,
+//    referencia, fecha y horario.
 test('@regression oxxo post-purchase should register new order and preserve contract in order detail', async ({ page }) => {
   test.setTimeout(360000);
 
@@ -346,8 +533,16 @@ test('@regression oxxo post-purchase should register new order and preserve cont
   const ordersPage = new OrdersPage(page);
 
   let baselineOrderNumbers = new Set();
+  let expectedProductName = '';
+  let expectedProductQuantity = '1';
+  let expectedRecipientName = '';
+  let expectedRecipientAddress = '';
+  const expectedDedicationMessage = 'Prueba Automatizada';
+  const expectedDedicationSignature = 'Prueba QAGV';
   let expectedDate = '';
   let expectedSchedule = '';
+  let expectedSubtotal = '';
+  let expectedShipping = '';
   let expectedTotal = '';
   let referenceValue = '';
   let foundCandidate = null;
@@ -385,11 +580,21 @@ test('@regression oxxo post-purchase should register new order and preserve cont
     await addFirstProductToCart(page);
     await secondaryCart.waitForSecondaryCart();
     await secondaryCart.validateGoToCartButton();
+    expectedProductName = (await secondaryCart.getProductName().catch(() => '')) || '';
     await secondaryCart.goToCart();
 
     await expect(page).toHaveURL(/shoppingcart/, { timeout: 15000 });
     await mainCart.validateBasicCartInfo();
     await mainCart.validateButtonProceedToCheckout();
+
+    if (!expectedProductName) {
+      expectedProductName = ((await mainCart.getCartProductName().catch(() => '')) || '').trim();
+    }
+    expectedProductQuantity = String((await mainCart.getCartQuantity().catch(() => 1)) || 1);
+    expectedSubtotal = normalizeAmountIntegerString(await mainCart.getCartSubtotal().catch(() => ''));
+
+    expect(expectedProductName, 'The commercial flow should expose the selected product name before purchase').toBeTruthy();
+    expect(Number(expectedProductQuantity), 'The main cart should expose the selected product quantity before purchase').toBeGreaterThan(0);
   });
 
   await test.step('enter checkout from cart', async () => {
@@ -423,18 +628,32 @@ test('@regression oxxo post-purchase should register new order and preserve cont
 
   await test.step('confirm saved address and continue to schedule step', async () => {
     await checkout.openScheduleStep();
+
+    const shippingSummary = await collectCheckoutShippingSummary(checkout);
+    expectedRecipientName = shippingSummary.recipientName || expectedRecipientName;
+    expectedRecipientAddress = shippingSummary.addressText || expectedRecipientAddress;
+
+    if (!expectedRecipientName || !expectedRecipientAddress) {
+      test.info().annotations.push({
+        type: 'shipping-summary-not-explicit-before-purchase',
+        description: `Checkout did not expose a full collapsed shipping summary after progressing to schedule. recipient="${expectedRecipientName || 'N/A'}", address="${expectedRecipientAddress || 'N/A'}"`,
+      });
+    }
   });
 
   await test.step('select schedule, fill dedication and open payment step', async () => {
     await checkout.selectScheduleAndContinue();
-    await checkout.fillDedicationAndContinue('Prueba Automatizada', 'Prueba QAGV');
+    await checkout.fillDedicationAndContinue(expectedDedicationMessage, expectedDedicationSignature);
   });
 
   await test.step('select oxxo and complete purchase while capturing expected contract values', async () => {
     const linesBeforePurchase = await getVisibleLines(page);
+    const totalsBeforePurchase = extractTotalsContract(linesBeforePurchase);
     expectedDate = getValueAfterLabel(linesBeforePurchase, /^fecha$/i);
     expectedSchedule = getValueAfterLabel(linesBeforePurchase, /^horario$/i);
-    expectedTotal = normalizeAmountIntegerString(extractTotalIntegerFromLines(linesBeforePurchase));
+    expectedSubtotal = totalsBeforePurchase.subtotal || expectedSubtotal;
+    expectedShipping = totalsBeforePurchase.shipping || expectedShipping;
+    expectedTotal = totalsBeforePurchase.total || normalizeAmountIntegerString(extractTotalIntegerFromLines(linesBeforePurchase));
 
     if (!expectedTotal) {
       const checkoutTotalRaw = await checkout.total.first().textContent({ timeout: 3000 }).catch(() => '');
@@ -469,10 +688,20 @@ test('@regression oxxo post-purchase should register new order and preserve cont
     expect(postPurchaseMarkersVisible, 'OXXO confirmation details should appear after completing purchase').toBeTruthy();
 
     const linesAfterPurchase = await getVisibleLines(page);
+    const totalsAfterPurchase = extractTotalsContract(linesAfterPurchase);
+    const shippingAfterPurchase = extractShippingDetails(linesAfterPurchase);
     referenceValue = extractReferenceValueFromLines(linesAfterPurchase);
 
+    if (!expectedSubtotal) {
+      expectedSubtotal = totalsAfterPurchase.subtotal;
+    }
+
+    if (!expectedShipping) {
+      expectedShipping = totalsAfterPurchase.shipping;
+    }
+
     if (!expectedTotal) {
-      expectedTotal = normalizeAmountIntegerString(extractTotalIntegerFromLines(linesAfterPurchase));
+      expectedTotal = totalsAfterPurchase.total || normalizeAmountIntegerString(extractTotalIntegerFromLines(linesAfterPurchase));
     }
 
     const postPurchaseDateAndSchedule = extractPostPurchaseDateAndSchedule(linesAfterPurchase);
@@ -483,6 +712,19 @@ test('@regression oxxo post-purchase should register new order and preserve cont
       expectedSchedule = postPurchaseDateAndSchedule.schedule;
     }
 
+    if (!expectedRecipientName) {
+      expectedRecipientName = shippingAfterPurchase.recipientName;
+    }
+
+    if (!expectedRecipientAddress) {
+      expectedRecipientAddress = shippingAfterPurchase.addressText;
+    }
+
+    expect(expectedSubtotal, 'Expected subtotal should be visible before or after completing the OXXO purchase').toBeTruthy();
+    expect(expectedShipping, 'Expected shipping amount should be visible before or after completing the OXXO purchase').toBeTruthy();
+    expect(expectedTotal, 'Expected total should be visible before or after completing the OXXO purchase').toBeTruthy();
+    expect(expectedRecipientName, 'Expected recipient name should be visible during checkout progression or post-purchase confirmation').toBeTruthy();
+    expect(expectedRecipientAddress, 'Expected recipient address should be visible during checkout progression or post-purchase confirmation').toBeTruthy();
     expect(referenceValue, 'OXXO confirmation should expose a payment reference value').toBeTruthy();
   });
 
@@ -593,6 +835,10 @@ test('@regression oxxo post-purchase should register new order and preserve cont
 
     await expect(ordersPage.orderDetailTitle).toBeVisible({ timeout: 10000 });
     await expect(ordersPage.orderDetailPaymentSectionTitle).toBeVisible({ timeout: 10000 });
+    await expect(ordersPage.orderDetailShippingSectionTitle).toBeVisible({ timeout: 10000 });
+    await expect(ordersPage.orderDetailProductsSectionTitle).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/^Dedicatoria$/i).first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Resumen del pedido/i).first()).toBeVisible({ timeout: 10000 });
 
     const detailText = ((await page.evaluate(() => document.body?.innerText || '').catch(() => '')) || '')
       .replace(/\s+/g, ' ')
@@ -600,6 +846,10 @@ test('@regression oxxo post-purchase should register new order and preserve cont
     const detailLines = await getVisibleLines(page);
     const detailDigits = detailText.replace(/\D/g, '');
     const detailCurrencyAmounts = extractCurrencyIntegersFromText(detailText);
+    const detailShipping = extractShippingDetails(detailLines);
+    const detailDedication = extractDedicationDetails(detailLines);
+    const detailProduct = extractProductDetails(detailLines);
+    const detailTotals = extractTotalsContract(detailLines);
     const normalizedDetailText = normalizeText(detailText);
     const normalizedDetailSchedule = normalizeScheduleRange(detailText);
     const normalizedOrderNumberDigits = String(foundCandidate.orderNumber || '').replace(/\D/g, '');
@@ -627,6 +877,15 @@ test('@regression oxxo post-purchase should register new order and preserve cont
     }
 
     expect(
+      normalizedDetailText.includes(normalizeText('Menciona este número de referencia en caja')),
+      `Order detail should keep the OXXO payment instruction visible. detail=${detailText}`
+    ).toBeTruthy();
+    expect(
+      normalizedDetailText.includes(normalizeText('Fecha límite de pago')),
+      `Order detail should keep the payment deadline visible for the OXXO flow. detail=${detailText}`
+    ).toBeTruthy();
+
+    expect(
       normalizedReferenceDigits && detailDigits.includes(normalizedReferenceDigits),
       `Order detail should include the OXXO payment reference. reference=${referenceValue}, detail=${detailText}`
     ).toBeTruthy();
@@ -640,6 +899,94 @@ test('@regression oxxo post-purchase should register new order and preserve cont
       expectedSchedule && normalizedDetailSchedule.includes(normalizeScheduleRange(expectedSchedule)),
       `Order detail should include the expected delivery schedule. expectedSchedule=${expectedSchedule}, detail=${detailText}`
     ).toBeTruthy();
+
+    expect(detailShipping.recipientName, 'Order detail should expose the shipping recipient name').toBeTruthy();
+    expect(detailShipping.addressText, 'Order detail should expose the shipping address').toBeTruthy();
+    expect(detailDedication.message, 'Order detail should expose the dedication message').toBeTruthy();
+    expect(detailDedication.signature, 'Order detail should expose the dedication signature').toBeTruthy();
+    expect(detailProduct.name, 'Order detail should expose the purchased product name').toBeTruthy();
+    expect(detailProduct.quantity, 'Order detail should expose the purchased product quantity').toBeTruthy();
+    expect(detailTotals.subtotal, 'Order detail should expose subtotal in the economic summary').toBeTruthy();
+    expect(detailTotals.shipping, 'Order detail should expose shipping in the economic summary').toBeTruthy();
+    expect(detailTotals.total, 'Order detail should expose total in the economic summary').toBeTruthy();
+
+    if (expectedRecipientName) {
+      expect(
+        normalizeText(detailShipping.recipientName).includes(normalizeText(expectedRecipientName)),
+        `Order detail recipient should match checkout shipping summary. expected="${expectedRecipientName}", actual="${detailShipping.recipientName}"`
+      ).toBeTruthy();
+    }
+
+    if (expectedRecipientAddress) {
+      expect(
+        normalizeText(detailShipping.addressText).includes(normalizeText(expectedRecipientAddress)),
+        `Order detail address should match checkout shipping summary. expected="${expectedRecipientAddress}", actual="${detailShipping.addressText}"`
+      ).toBeTruthy();
+    }
+
+    if (expectedProductName) {
+      const normalizedExpectedProductName = normalizeText(expectedProductName);
+      const normalizedDetailProductName = normalizeText(detailProduct.name);
+      expect(
+        normalizedDetailProductName.includes(normalizedExpectedProductName) || normalizedExpectedProductName.includes(normalizedDetailProductName),
+        `Order detail product should match the purchased SKU. expected="${expectedProductName}", actual="${detailProduct.name}"`
+      ).toBeTruthy();
+    }
+
+    if (expectedProductQuantity) {
+      expect(
+        detailProduct.quantity,
+        `Order detail quantity should match the purchased quantity. expected="${expectedProductQuantity}", actual="${detailProduct.quantity}"`
+      ).toBe(expectedProductQuantity);
+    }
+
+    expect(
+      normalizeText(detailDedication.message),
+      'Order detail dedication message should match the one entered in checkout'
+    ).toBe(normalizeText(expectedDedicationMessage));
+    expect(
+      normalizeText(detailDedication.signature),
+      'Order detail dedication signature should match the one entered in checkout'
+    ).toBe(normalizeText(expectedDedicationSignature));
+
+    if (expectedSubtotal) {
+      expect(
+        detailTotals.subtotal,
+        `Order detail subtotal should match the checkout/cart subtotal. expected="${expectedSubtotal}", actual="${detailTotals.subtotal}"`
+      ).toBe(expectedSubtotal);
+    }
+
+    if (expectedShipping) {
+      expect(
+        detailTotals.shipping,
+        `Order detail shipping should match the checkout shipping value. expected="${expectedShipping}", actual="${detailTotals.shipping}"`
+      ).toBe(expectedShipping);
+    }
+
+    if (expectedTotal) {
+      expect(
+        detailTotals.total,
+        `Order detail total should match the checkout/post-purchase total. expected="${expectedTotal}", actual="${detailTotals.total}"`
+      ).toBe(expectedTotal);
+    }
+
+    if (expectedSubtotal) {
+      expect(
+        detailProduct.price,
+        `Order detail product price should match subtotal in a single-product OXXO flow. expected="${expectedSubtotal}", actual="${detailProduct.price}"`
+      ).toBe(expectedSubtotal);
+    }
+
+    const detailSubtotalInt = toIntAmount(detailTotals.subtotal);
+    const detailShippingInt = toIntAmount(detailTotals.shipping);
+    const detailTotalInt = toIntAmount(detailTotals.total);
+    expect(Number.isFinite(detailSubtotalInt), 'Order detail subtotal should be numeric').toBeTruthy();
+    expect(Number.isFinite(detailShippingInt), 'Order detail shipping should be numeric').toBeTruthy();
+    expect(Number.isFinite(detailTotalInt), 'Order detail total should be numeric').toBeTruthy();
+    expect(
+      detailSubtotalInt + detailShippingInt,
+      `Order detail total should equal subtotal + shipping in this no-discount OXXO flow. subtotal=${detailTotals.subtotal}, shipping=${detailTotals.shipping}, total=${detailTotals.total}`
+    ).toBe(detailTotalInt);
 
     const detailReferenceValue = extractReferenceValueFromLines(detailLines);
     if (normalizedReferenceDigits && detailReferenceValue) {
