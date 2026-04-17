@@ -5,15 +5,22 @@ const { test, expect } = require('@playwright/test');
  * Cubrir rutas webview del storefront para detectar regresiones de routing/render.
  *
  * Nota de datos:
- * - Los customizers requieren un SKU real de producto para renderizar.
- * - Definir WEBVIEW_PRODUCT_SKU para habilitar esos casos en CI/local.
+ * - Text/Image customizer hoy pueden correr en QA con el SKU 19066.
+ * - Cookie customizer sigue necesitando un SKU confirmado porque varios
+ *   candidatos conocidos terminan hidratando en la 404 del storefront.
  */
+
+const DEFAULT_TEXT_AND_IMAGE_WEBVIEW_SKU = '19066';
 
 function hasHardError(page) {
   return Promise.all([
     page.getByText(/Esta p[aá]gina no existe/i).first().isVisible().catch(() => false),
     page.getByRole('heading', { name: /502 Bad Gateway/i }).first().isVisible().catch(() => false),
   ]).then(([has404, has502]) => has404 || has502);
+}
+
+function resolveTextAndImageSku() {
+  return process.env.WEBVIEW_PRODUCT_SKU || DEFAULT_TEXT_AND_IMAGE_WEBVIEW_SKU;
 }
 
 test.describe('Webview routes smoke', () => {
@@ -32,8 +39,7 @@ test.describe('Webview routes smoke', () => {
 
   test('@smoke text customizer webview route should render with valid SKU', async ({ page }) => {
     test.setTimeout(60000);
-    const sku = process.env.WEBVIEW_PRODUCT_SKU;
-    test.skip(!sku, 'Set WEBVIEW_PRODUCT_SKU to run text customizer webview smoke.');
+    const sku = resolveTextAndImageSku();
 
     const response = await page.goto(
       `/webview/text-customizer?product_sku=${encodeURIComponent(sku)}&persistent_customization=false`,
@@ -53,8 +59,7 @@ test.describe('Webview routes smoke', () => {
 
   test('@smoke image customizer webview route should render with valid SKU', async ({ page }) => {
     test.setTimeout(60000);
-    const sku = process.env.WEBVIEW_PRODUCT_SKU;
-    test.skip(!sku, 'Set WEBVIEW_PRODUCT_SKU to run image customizer webview smoke.');
+    const sku = resolveTextAndImageSku();
 
     const response = await page.goto(
       `/webview/image-customizer?product_sku=${encodeURIComponent(sku)}&persistent_customization=false`,
@@ -77,8 +82,11 @@ test.describe('Webview routes smoke', () => {
 
   test('@smoke cookie customizer webview route should render with valid SKU', async ({ page }) => {
     test.setTimeout(60000);
-    const sku = process.env.WEBVIEW_PRODUCT_SKU;
-    test.skip(!sku, 'Set WEBVIEW_PRODUCT_SKU to run cookie customizer webview smoke.');
+    const sku = process.env.WEBVIEW_COOKIE_PRODUCT_SKU || process.env.WEBVIEW_PRODUCT_SKU;
+    test.skip(
+      !sku,
+      'Set WEBVIEW_COOKIE_PRODUCT_SKU to enable cookie customizer smoke. QA currently hydrates known candidate SKUs into storefront 404.'
+    );
 
     const response = await page.goto(
       `/webview/cookie-customizer?product_sku=${encodeURIComponent(sku)}&persistent_customization=false`,
