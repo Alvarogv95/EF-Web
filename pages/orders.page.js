@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../helpers/storefront.testids');
 
 // Statuses that should NOT be cancelled — already terminal or pending payment.
 const NON_CANCELLABLE_STATUSES = [
@@ -49,9 +50,13 @@ class OrdersPage {
         await loginPage.openUserMenu();
 
         const ordersLink = this.page.locator('a[href="/clients/orders"]').first();
+        const ordersMenuItem = this.page.getByTestId(t.auth.myOrders).first();
         const linkVisible = await ordersLink.isVisible().catch(() => false);
+        const menuItemVisible = await ordersMenuItem.isVisible().catch(() => false);
 
-        if (linkVisible) {
+        if (menuItemVisible) {
+            await ordersMenuItem.click();
+        } else if (linkVisible) {
             await ordersLink.click();
         } else {
             await this.page.keyboard.press('Escape').catch(() => {});

@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../helpers/storefront.testids');
 
 /**
  * SocialLoginPage
@@ -14,31 +15,31 @@ class SocialLoginPage {
     this.page = page;
 
     // ── Google ────────────────────────────────────────────────────────────
-    this.googleBtn = page
-      .getByRole('button', { name: /continuar con google|google/i })
-      .first();
+    this.googleBtn = page.getByTestId(t.auth.socialGoogle).or(
+      page.getByRole('button', { name: /continuar con google|google/i }).first()
+    );
     this.googleLink = page
       .getByRole('link', { name: /continuar con google|google/i })
       .first();
 
     // ── Facebook ──────────────────────────────────────────────────────────
-    this.facebookBtn = page
-      .getByRole('button', { name: /continuar con facebook|facebook/i })
-      .first();
+    this.facebookBtn = page.getByTestId(t.auth.socialFacebook).or(
+      page.getByRole('button', { name: /continuar con facebook|facebook/i }).first()
+    );
     this.facebookLink = page
       .getByRole('link', { name: /continuar con facebook|facebook/i })
       .first();
 
     // ── Apple ─────────────────────────────────────────────────────────────
-    this.appleBtn = page
-      .getByRole('button', { name: /continuar con apple|sign in with apple|apple/i })
-      .first();
+    this.appleBtn = page.getByTestId(t.auth.socialApple).or(
+      page.getByRole('button', { name: /continuar con apple|sign in with apple|apple/i }).first()
+    );
     this.appleLink = page
       .getByRole('link', { name: /continuar con apple|sign in with apple|apple/i })
       .first();
 
     // ── Indicador de sesión activa ─────────────────────────────────────────
-    this.userMenuActivator = page.getByTestId('user-menu-activator');
+    this.userMenuActivator = page.getByTestId(t.auth.userMenuActivator);
   }
 
   /**

@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../helpers/storefront.testids');
 
 // Reutilizable para cualquier flujo
 // Encapsula TODA la lógica del checkout
@@ -16,7 +17,11 @@ class Checkout {
         this.completeYouPayment = page.getByText(/Complete your payment|Completa el pago/) // step "Complete your payment"
 
         // Locators left side - step your phone number
-        this.phoneInput = page.locator('input[type="tel"], input[inputmode="numeric"]').first();
+        this.phoneInput = page
+            .getByTestId(t.ui.phone)
+            .locator('input')
+            .first()
+            .or(page.locator('input[type="tel"], input[inputmode="numeric"]').first());
         this.nextButton = page.getByRole('button', { name: /^Siguiente$/i }).first()
         this.phoneSummary = page.getByText(/\+52/i).first()
 
@@ -48,7 +53,7 @@ class Checkout {
         // Locators right side - order summary
         this.orderSummary = page.getByText(/Resumen del pedido|Order Summary/).first()
         this.subtotalText = page.locator('.d-flex.lg--body-1-regular.body-2-regular.justify-space-between.text-black-primary')
-        this.total = page.locator('[test-id="order-total"]').first() // total completo
+        this.total = page.getByTestId(t.orderSummary.total).first();
 
         // locator right side - your products
         this.yourProductsText = page.getByText(/Your products|Tus productos/).first()

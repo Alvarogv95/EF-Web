@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../helpers/storefront.testids');
 
 /**
  * Genera un email único por ejecución de test.
@@ -34,13 +35,13 @@ class RegisterPage {
     this.page = page;
 
     // ── Activador del menú de usuario (mismo que LoginPage) ──────────────
-    this.userMenuBtn = page.getByTestId('user-menu-activator');
-    this.userMenuBtnByAttr = page.locator('[test-id="user-menu-activator"]').first();
+    this.userMenuBtn = page.getByTestId(t.auth.userMenuActivator);
+    this.userMenuBtnByAttr = page.locator(`[test-id="${t.auth.userMenuActivator}"]`).first();
     this.userMenuBtnFallback = page.getByRole('button', { name: /abrir el menú/i });
 
     // ── Opción "Crear cuenta" en el menú desplegable (segunda opción) ────
     this.createAccountOption = page.getByRole('option', { name: /^Crear cuenta$/i }).first();
-    this.createAccountTestId = page.getByTestId('user-menu-register');
+    this.createAccountTestId = page.getByTestId(t.auth.signup);
     this.createAccountInOverlay = page
       .locator('.v-overlay__content:visible')
       .getByText(/^Crear cuenta$/i)
@@ -53,33 +54,41 @@ class RegisterPage {
       .filter({ hasText: /crear cuenta|crea tu cuenta|regístrate/i })
       .first();
 
-    this.nombreInput = page.getByRole('textbox', { name: /^nombre$/i }).first();
-    this.apellidoInput = page.getByRole('textbox', { name: /^apellido$/i }).first();
+    this.nombreInput = page
+      .getByTestId(t.auth.name)
+      .or(page.getByRole('textbox', { name: /^nombre$/i }).first());
+    this.apellidoInput = page
+      .getByTestId(t.auth.lastname)
+      .or(page.getByRole('textbox', { name: /^apellido$/i }).first());
 
     // "¿Cómo nos referimos a ti?" — radio buttons (confirmado en ejecución real)
-    this.pronounRadio = page.getByRole('radio').first();
+    this.pronounRadio = page
+      .getByTestId(t.auth.radioFemale)
+      .or(page.getByRole('radio').first());
 
     this.emailInput = page
-      .getByRole('textbox', { name: /correo electrónico/i })
-      .first();
+      .getByTestId(t.auth.email)
+      .or(page.getByRole('textbox', { name: /correo electrónico/i }).first());
     this.telefonoInput = page
-      .getByRole('textbox', { name: /tel[eé]fono/i })
-      .first();
+      .getByTestId(t.ui.phone)
+      .locator('input')
+      .first()
+      .or(page.getByRole('textbox', { name: /tel[eé]fono/i }).first());
     this.passwordInput = page
-      .getByRole('textbox', { name: /contrase[ñn]a/i })
-      .first();
+      .getByTestId(t.auth.password)
+      .or(page.getByRole('textbox', { name: /contrase[ñn]a/i }).first());
 
     // ── Botón de submit ───────────────────────────────────────────────────
     this.submitBtn = page
-      .getByRole('button', { name: /^Crear cuenta$/i })
-      .first();
+      .getByTestId(t.auth.createAccount)
+      .or(page.getByRole('button', { name: /^Crear cuenta$/i }).first());
     this.submitBtnFallback = page
       .getByRole('button', { name: /registrar|continuar|crear/i })
       .first();
 
     // ── Indicadores de resultado ──────────────────────────────────────────
     // Registro exitoso: el menú de usuario muestra "Hola {nombre}"
-    this.userMenuActivator = page.getByTestId('user-menu-activator');
+    this.userMenuActivator = page.getByTestId(t.auth.userMenuActivator);
     // Error: email ya registrado
     this.emailAlreadyUsedError = page.getByText(/ya está registrado|correo ya existe|cuenta existente|ya tiene una cuenta/i).first();
     // Error genérico de formulario

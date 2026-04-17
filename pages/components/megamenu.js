@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../../helpers/storefront.testids');
 
 // Categorías principales del megamenu con sus URLs esperadas
 const MAIN_CATEGORIES = [
@@ -115,21 +116,23 @@ class Megamenu {
 
         console.log('   Delivery dialog detected, selecting location...');
 
-        const dialogState = dialog.getByTestId('input-state');
+        const dialogState = dialog.getByTestId(t.delivery.state);
         await dialogState.click();
         const stateOverlay = this.page.locator('.v-overlay__content:visible').last();
         const stateOption = stateOverlay.locator('.v-list-item-title').filter({ hasText: state }).first();
         await stateOption.waitFor({ state: 'visible', timeout: 10000 });
         await stateOption.click();
 
-        const dialogCity = dialog.getByTestId('input-city');
+        const dialogCity = dialog.getByTestId(t.delivery.city);
         await dialogCity.click();
         const cityOverlay = this.page.locator('.v-overlay__content:visible').last();
         const cityOption = cityOverlay.locator('.v-list-item-title').filter({ hasText: city }).first();
         await cityOption.waitFor({ state: 'visible', timeout: 10000 });
         await cityOption.click();
 
-        const viewGiftsBtn = dialog.getByRole('button', { name: /ver regalos/i });
+        const viewGiftsBtn = dialog
+            .getByTestId(t.delivery.searchItemsHome)
+            .or(dialog.getByRole('button', { name: /ver regalos/i }));
         await viewGiftsBtn.click();
         console.log(`   Location set in dialog: ${state} > ${city}`);
         return true;

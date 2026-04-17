@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../../helpers/storefront.testids');
 
 class SecondaryCart {
   constructor(page) {
@@ -7,7 +8,7 @@ class SecondaryCart {
     // Siempre trabajar sobre el overlay visible más reciente
     this.container = page
       .locator('.v-overlay__content:visible')
-      .filter({ has: page.getByRole('button', { name: /ir al carrito/i }).first() })
+      .filter({ has: page.getByTestId(t.cart.goToCart).first() })
       .last();
     this.successMessage = this.container
       .locator('.d-flex.align-center.text-black-primary.ga-1.body-1-semibold')
@@ -32,7 +33,7 @@ class SecondaryCart {
       .first();
 
     this.productTotal = this.container.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
-    this.productGoToCartButton = this.container.getByRole('button', { name: /ir al carrito/i }).first();
+    this.productGoToCartButton = this.container.getByTestId(t.cart.goToCart).first();
     this.cartDeleteIcon = this.container.locator('.mt-auto > .v-btn').first();
     this.openCartButton = this.page.getByRole('button', { name: /abrir carrito de compras/i }).first();
 

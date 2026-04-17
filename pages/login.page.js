@@ -1,21 +1,28 @@
 const { expect } = require('@playwright/test');
 const { catalogPath } = require('../helpers/routes.helper');
+const t = require('../helpers/storefront.testids');
 class LoginPage {
   constructor(page) {
     this.page = page;
 
-    this.openMenuBtn = page.getByTestId('user-menu-activator');
-    this.openMenuBtnByAttribute = page.locator('[test-id="user-menu-activator"]').first();
+    this.openMenuBtn = page.getByTestId(t.auth.userMenuActivator);
+    this.openMenuBtnByAttribute = page.locator(`[test-id="${t.auth.userMenuActivator}"]`).first();
     this.menuFallbackBtn = page.getByRole('button', { name: /abrir el menú/i });
-    this.loginLink = page.getByTestId('user-menu-login');
+    this.loginLink = page.getByTestId(t.auth.login);
     this.loginOption = page.getByRole('option', { name: /^Iniciar sesión$/i }).first();
     this.loginTextOption = page.getByText(/^Iniciar sesión$/i).first();
     this.loginLinkFallback = page.locator('.v-overlay__content:visible').getByText(/^Iniciar sesión$/i).first();
-    this.emailInput = page.getByRole('textbox', { name: /correo electrónico/i });
-    this.passInput = page.getByRole('textbox', { name: /contraseña/i });
-    this.submitBtn = page.getByRole('button', { name: /^Iniciar sesión$/i });
+    this.emailInput = page
+      .getByTestId(t.auth.email)
+      .or(page.getByRole('textbox', { name: /correo electrónico/i }));
+    this.passInput = page
+      .getByTestId(t.auth.password)
+      .or(page.getByRole('textbox', { name: /contraseña/i }));
+    this.submitBtn = page
+      .getByTestId(t.auth.signInSubmit)
+      .or(page.getByRole('button', { name: /^Iniciar sesión$/i }));
     this.logoutOption = page.getByRole('option', { name: /cerrar sesi[oó]n/i }).first();
-    this.logoutOptionByTestId = page.locator('[test-id="user-menu-logout"]').first();
+    this.logoutOptionByTestId = page.getByTestId(t.auth.logout).first();
     this.logoutTextOption = page.getByText(/^Cerrar sesión$/i).first();
     this.logoutEntry = page.locator('.v-overlay__content:visible').getByText(/cerrar sesi[oó]n/i).first();
     this.notificationsDialog = page

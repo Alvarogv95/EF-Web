@@ -1,8 +1,8 @@
 const { expect } = require('@playwright/test');
 const { SelectDate } = require('../helpers/DateToday.helper');
+const t = require('../helpers/storefront.testids');
 
 const DELIVERY_DATE_PLACEHOLDER = /^Fecha de entrega$/i;
-const DELIVERY_DATE_BUTTON_TEXT = /fecha de entrega|hoy|ma[ñn]ana|lunes|martes|mi[eé]rcoles|jueves|viernes|s[áa]bado|domingo|\d{1,2}\s+de/i;
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -26,9 +26,9 @@ class HomePage {
     this.lastSelectedState = '';
     this.lastSelectedCity = '';
 
-    this.stateInput = page.getByRole('combobox', { name: /^Estado/i });
-    this.cityInput = page.getByRole('combobox', { name: /^Ciudad/i });
-    this.viewGiftsButton = page.getByRole('button', { name: /ver regalos/i });
+    this.stateInput = page.getByTestId(t.delivery.state);
+    this.cityInput = page.getByTestId(t.delivery.city);
+    this.viewGiftsButton = page.getByTestId(t.delivery.searchItemsHome);
     this.appBannerDismissBtn = page.getByRole('button', { name: /Quizá después/i });
 
     // Modal notificaciones (si aparece)
@@ -36,7 +36,7 @@ class HomePage {
     this.notificationsDismissBtn = page.getByRole('button', { name: /Quizá después/i });
 
     // Delivery date
-    this.deliveryDate = page.getByRole('button').filter({ hasText: DELIVERY_DATE_BUTTON_TEXT });
+    this.deliveryDate = page.getByTestId(t.delivery.deliveryBlockActivator);
     this.today = page.getByText(/Hoy|Today/)
     this.tomorrow = page.getByText(/Mañana|Tomorrow/)
     this.anotherDay = page.getByText(/Otro día|Another day/)
@@ -577,7 +577,7 @@ class HomePage {
     const buttonInVisibleOverlay = this.page
       .locator('.v-overlay__content:visible')
       .last()
-      .getByRole('button', { name: /ver regalos/i })
+      .getByTestId(t.delivery.searchItemsHome)
       .first();
 
     if (await buttonInVisibleOverlay.isVisible().catch(() => false)) {
@@ -589,7 +589,7 @@ class HomePage {
       return viewGiftsButtonByLocator;
     }
 
-    return this.page.getByRole('button', { name: /ver regalos/i }).first();
+    return this.page.getByTestId(t.delivery.searchItemsHome).first();
   }
 
   async goToCategory(categoryName, expectedHref) {

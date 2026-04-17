@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../../helpers/storefront.testids');
 
 /**
  * POM para el selector de moneda e idioma del header.
@@ -46,7 +47,7 @@ class CurrencyLanguageSelector {
 
         // Radios de idioma
         this.spanishRadio = page.getByLabel('Español / Spanish');
-        this.englishRadio = page.getByLabel('English');
+        this.englishRadio = page.getByTestId(t.locale.english).or(page.getByLabel('English'));
 
         // Botón de confirmación. El texto cambia a "Apply" si el idioma seleccionado
         // es English (antes de aplicar), por eso se usan ambas variantes.
