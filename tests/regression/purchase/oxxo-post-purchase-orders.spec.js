@@ -50,6 +50,15 @@ function extractAmountInteger(rawText) {
   return hasDecimalSuffix && rawDigits.length > 2 ? rawDigits.slice(0, -2) : rawDigits;
 }
 
+function normalizeAmountIntegerString(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (!digits) {
+    return '';
+  }
+
+  return digits.length > 3 && digits.endsWith('00') ? digits.slice(0, -2) : digits;
+}
+
 function extractCurrencyIntegersFromText(rawText) {
   const text = String(rawText || '');
   const candidates = [
@@ -108,7 +117,7 @@ function extractTotalIntegerFromLines(lines) {
     numberChunks.pop();
   }
 
-  return numberChunks.join('');
+  return normalizeAmountIntegerString(numberChunks.join(''));
 }
 
 function extractReferenceValueFromLines(lines) {
@@ -318,11 +327,11 @@ function scoreOrderCandidate(orderSnapshot, baselineOrderNumbers, { referenceVal
 }
 
 // Objetivo:
-// Validar contrato post-compra OXXO en "Mis pedidos":
+// Validar contrato post-compra OXXO en "Mis pedidos" y en "Detalle del pedido":
 // 1) se crea un pedido nuevo tras completar compra
-// 2) el pedido nuevo refleja al menos señales comerciales clave (referencia/monto)
-// 3) si fecha/horario aparece en tarjeta, coincide con checkout.
-test('@regression oxxo post-purchase should register new order in mis pedidos', async ({ page }) => {
+// 2) el pedido nuevo refleja señales comerciales clave en la lista
+// 3) al abrir detalle coinciden numero de pedido, estatus, total, referencia, fecha y horario.
+test('@regression oxxo post-purchase should register new order and preserve contract in order detail', async ({ page }) => {
   test.setTimeout(360000);
 
   const email = process.env.EF_USER;
@@ -341,6 +350,7 @@ test('@regression oxxo post-purchase should register new order in mis pedidos', 
   let expectedSchedule = '';
   let expectedTotal = '';
   let referenceValue = '';
+  let foundCandidate = null;
 
   await test.step('login and ensure clean cart state', async () => {
     await loginPage.login(email, password);
@@ -424,11 +434,11 @@ test('@regression oxxo post-purchase should register new order in mis pedidos', 
     const linesBeforePurchase = await getVisibleLines(page);
     expectedDate = getValueAfterLabel(linesBeforePurchase, /^fecha$/i);
     expectedSchedule = getValueAfterLabel(linesBeforePurchase, /^horario$/i);
-    expectedTotal = extractTotalIntegerFromLines(linesBeforePurchase);
+    expectedTotal = normalizeAmountIntegerString(extractTotalIntegerFromLines(linesBeforePurchase));
 
     if (!expectedTotal) {
       const checkoutTotalRaw = await checkout.total.first().textContent({ timeout: 3000 }).catch(() => '');
-      expectedTotal = extractAmountInteger(checkoutTotalRaw);
+      expectedTotal = normalizeAmountIntegerString(extractAmountInteger(checkoutTotalRaw));
     }
 
     await checkout.selectOxxoPayment();
@@ -462,7 +472,7 @@ test('@regression oxxo post-purchase should register new order in mis pedidos', 
     referenceValue = extractReferenceValueFromLines(linesAfterPurchase);
 
     if (!expectedTotal) {
-      expectedTotal = extractTotalIntegerFromLines(linesAfterPurchase);
+      expectedTotal = normalizeAmountIntegerString(extractTotalIntegerFromLines(linesAfterPurchase));
     }
 
     const postPurchaseDateAndSchedule = extractPostPurchaseDateAndSchedule(linesAfterPurchase);
@@ -477,8 +487,6 @@ test('@regression oxxo post-purchase should register new order in mis pedidos', 
   });
 
   await test.step('validate new order appears in mis pedidos with matching post-purchase signals', async () => {
-    let foundCandidate = null;
-
     for (let attempt = 0; attempt < 4; attempt++) {
       await ordersPage.navigateToOrders(loginPage);
 
@@ -554,6 +562,91 @@ test('@regression oxxo post-purchase should register new order in mis pedidos', 
         type: 'orders-schedule-not-visible',
         description: `Expected schedule not visible in order card. expectedSchedule=${expectedSchedule}`,
       });
+    }
+  });
+
+  await test.step('open order detail from mis pedidos and validate strict OXXO contract', async () => {
+    expect(foundCandidate, 'A candidate order from Mis pedidos is required before opening order detail').toBeTruthy();
+
+    await ordersPage.navigateToOrders(loginPage);
+
+    const candidateOrderCard = await ordersPage.findOrderCard({
+      orderNumber: foundCandidate.orderNumber,
+      referenceValue,
+      expectedTotal,
+    });
+
+    expect(
+      candidateOrderCard,
+      `Could not locate the candidate order card again before opening detail. candidate=${JSON.stringify(foundCandidate)}`
+    ).toBeTruthy();
+
+    const detailOpened = await ordersPage.openOrderDetail(candidateOrderCard, {
+      orderNumber: foundCandidate.orderNumber,
+      referenceValue,
+    });
+
+    expect(
+      detailOpened,
+      `The order detail did not open for the candidate order. candidate=${JSON.stringify(foundCandidate)}`
+    ).toBeTruthy();
+
+    await expect(ordersPage.orderDetailTitle).toBeVisible({ timeout: 10000 });
+    await expect(ordersPage.orderDetailPaymentSectionTitle).toBeVisible({ timeout: 10000 });
+
+    const detailText = ((await page.evaluate(() => document.body?.innerText || '').catch(() => '')) || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const detailLines = await getVisibleLines(page);
+    const detailDigits = detailText.replace(/\D/g, '');
+    const detailCurrencyAmounts = extractCurrencyIntegersFromText(detailText);
+    const normalizedDetailText = normalizeText(detailText);
+    const normalizedDetailSchedule = normalizeScheduleRange(detailText);
+    const normalizedOrderNumberDigits = String(foundCandidate.orderNumber || '').replace(/\D/g, '');
+    const normalizedReferenceDigits = String(referenceValue || '').replace(/\D/g, '');
+
+    if (normalizedOrderNumberDigits) {
+      expect(
+        detailDigits.includes(normalizedOrderNumberDigits),
+        `Order detail should keep the same order number shown in Mis pedidos. orderNumber=${foundCandidate.orderNumber}, detail=${detailText}`
+      ).toBeTruthy();
+    }
+
+    if (foundCandidate.status) {
+      expect(
+        normalizedDetailText.includes(normalizeText(foundCandidate.status)),
+        `Order detail should keep the same status shown in Mis pedidos. status=${foundCandidate.status}, detail=${detailText}`
+      ).toBeTruthy();
+    }
+
+    if (expectedTotal) {
+      expect(
+        detailCurrencyAmounts.includes(expectedTotal),
+        `Order detail should include the expected total. expected=${expectedTotal}, detailAmounts=${JSON.stringify(detailCurrencyAmounts)}, detail=${detailText}`
+      ).toBeTruthy();
+    }
+
+    expect(
+      normalizedReferenceDigits && detailDigits.includes(normalizedReferenceDigits),
+      `Order detail should include the OXXO payment reference. reference=${referenceValue}, detail=${detailText}`
+    ).toBeTruthy();
+
+    expect(
+      expectedDate && normalizedDetailText.includes(normalizeText(expectedDate)),
+      `Order detail should include the expected delivery date. expectedDate=${expectedDate}, detail=${detailText}`
+    ).toBeTruthy();
+
+    expect(
+      expectedSchedule && normalizedDetailSchedule.includes(normalizeScheduleRange(expectedSchedule)),
+      `Order detail should include the expected delivery schedule. expectedSchedule=${expectedSchedule}, detail=${detailText}`
+    ).toBeTruthy();
+
+    const detailReferenceValue = extractReferenceValueFromLines(detailLines);
+    if (normalizedReferenceDigits && detailReferenceValue) {
+      expect(
+        detailReferenceValue.replace(/\D/g, '').includes(normalizedReferenceDigits),
+        `Structured reference extraction from order detail should match the OXXO reference. extracted=${detailReferenceValue}, expected=${referenceValue}`
+      ).toBeTruthy();
     }
   });
 });
