@@ -111,8 +111,8 @@ function extractTotalIntegerFromLines(lines) {
     return '';
   }
 
-  if (numberChunks.length > 1 && numberChunks[1].length <= 2) {
-    return numberChunks[0];
+  if (numberChunks.length > 1 && numberChunks[numberChunks.length - 1].length <= 2) {
+    numberChunks.pop();
   }
 
   return numberChunks.join('');
@@ -243,8 +243,7 @@ function normalizeScheduleRange(value) {
 }
 
 async function getCheckoutTotalInteger(checkout) {
-  const totalRaw = await checkout.total.first().textContent({ timeout: 3000 }).catch(() => '');
-  return extractAmountInteger(totalRaw);
+  return await checkout.getTotalAmountInteger().catch(() => '');
 }
 
 async function getPostPurchaseAmountInteger(page) {

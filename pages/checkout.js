@@ -296,6 +296,52 @@ class Checkout {
         });
         await expect(this.oxxoPaymentDescription, 'The OXXO payment instructions are not visible').toBeVisible({ timeout: 10000 });
     }
+
+    async getCurrencyAmount(locator) {
+        const stableLocator = locator.first();
+
+        const extractAmount = async () => {
+            const currencyIntegerLocator = stableLocator.locator('.currency__integer');
+            const currencyIntegerParts = await currencyIntegerLocator.allTextContents().catch(() => []);
+            const normalizedParts = currencyIntegerParts
+                .map((part) => part.replace(/\s+/g, '').replace(/[^0-9]/g, ''))
+                .filter(Boolean);
+
+            if (normalizedParts.length > 1 && normalizedParts[normalizedParts.length - 1].length <= 2) {
+                normalizedParts.pop();
+            }
+
+            const joinedIntegers = normalizedParts.join('');
+            if (joinedIntegers) {
+                if (joinedIntegers.length > 3 && joinedIntegers.endsWith('00')) {
+                    return joinedIntegers.slice(0, -2);
+                }
+                return joinedIntegers;
+            }
+
+            const rawText = ((await stableLocator.textContent({ timeout: 1000 }).catch(() => '')) || '').replace(/\s+/g, '');
+            const rawDigits = (rawText.match(/\d+/g) || []).filter(Boolean);
+            if (rawDigits.length > 1 && rawDigits[rawDigits.length - 1].length <= 2) {
+                rawDigits.pop();
+            }
+
+            const joinedRawDigits = rawDigits.join('');
+            if (joinedRawDigits.length > 3 && joinedRawDigits.endsWith('00')) {
+                return joinedRawDigits.slice(0, -2);
+            }
+
+            return joinedRawDigits;
+        };
+
+        await expect
+            .poll(async () => extractAmount(), {
+                message: 'The checkout currency amount is not available yet',
+                timeout: 15000,
+            })
+            .not.toBe('');
+
+        return await extractAmount();
+    }
     
     // your products
     async getProductName(){
@@ -313,6 +359,10 @@ class Checkout {
     // order sumary final total
     async getTotalAmount(){
         return (await this.total.textContent())?.trim();
+    }
+
+    async getTotalAmountInteger() {
+        return await this.getCurrencyAmount(this.total);
     }
 
 } // end class 

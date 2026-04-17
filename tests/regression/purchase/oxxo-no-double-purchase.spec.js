@@ -238,128 +238,19 @@ test('@regression oxxo checkout should avoid double purchase on double-click', a
       })
       .toBe(targetPhone);
 
-    let shippingStepOpened = false;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await clickSafe(checkout.nextButton);
-
-      shippingStepOpened = await expect
-        .poll(
-          async () => {
-            const shippingTitleVisible = await checkout.shippingAddress.isVisible().catch(() => false);
-            const recipientNameVisible = await checkout.destinatario.first().isVisible().catch(() => false);
-            const recipientAddressVisible = await checkout.direcccionDestinatario.first().isVisible().catch(() => false);
-            const changeButtonVisible = await checkout.changeRecipientButton.isVisible().catch(() => false);
-            return shippingTitleVisible || recipientNameVisible || recipientAddressVisible || changeButtonVisible;
-          },
-          { timeout: 6000, message: 'Checkout should advance to shipping step after phone confirmation' }
-        )
-        .toBeTruthy()
-        .then(() => true)
-        .catch(() => false);
-
-      if (shippingStepOpened) {
-        break;
-      }
-
-      await page.waitForTimeout(1000);
-    }
-
-    expect(shippingStepOpened, 'Checkout should advance to shipping step after phone confirmation').toBeTruthy();
+    await checkout.continuePhoneStep();
   });
 
   await test.step('confirm saved address and continue to schedule step', async () => {
-    const recipientNameVisible = await checkout.destinatario.first().isVisible().catch(() => false);
-    const recipientAddressVisible = await checkout.direcccionDestinatario.first().isVisible().catch(() => false);
-    const nextButtonEnabled = await checkout.nextButton.isEnabled().catch(() => false);
-
-    expect(
-      recipientNameVisible || recipientAddressVisible || nextButtonEnabled,
-      'Shipping step should expose a selected address or allow continuing with next button'
-    ).toBeTruthy();
-
-    await clickSafe(checkout.nextButton);
+    await checkout.openScheduleStep();
   });
 
   await test.step('select a delivery schedule and continue to dedication step', async () => {
-    const shippingCostLoader = page.getByText(/Calculando el costo de env[ií]o/i).first();
-    await shippingCostLoader.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
-
-    let dedicationStepOpened = false;
-    const scheduleCandidates = [
-      page.getByText(/12:00\s*PM\s*-\s*5:00\s*PM/i).first(),
-      page.getByText(/4:00\s*PM\s*-\s*9:00\s*PM/i).first(),
-      page.getByText(/(?:8:00|9:00)\s*AM\s*-\s*1:00\s*PM/i).first(),
-      page
-        .locator('[role="radio"], label, button, .v-selection-control, .cursor-pointer, [class*="cursor-pointer"]')
-        .filter({ hasText: /\d{1,2}:\d{2}\s?(?:AM|PM)\s*-\s*\d{1,2}:\d{2}\s?(?:AM|PM)/i })
-        .first(),
-    ];
-
-    for (let attempt = 0; attempt < 6; attempt++) {
-      await shippingCostLoader.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
-
-      let selectedScheduleLocator = null;
-      for (const candidate of scheduleCandidates) {
-        const visible = await candidate.isVisible().catch(() => false);
-        if (visible) {
-          selectedScheduleLocator = candidate;
-          break;
-        }
-      }
-
-      if (!selectedScheduleLocator) {
-        const canContinueToSchedule = await checkout.nextButton.isVisible().catch(() => false)
-          && await checkout.nextButton.isEnabled().catch(() => false);
-        if (canContinueToSchedule) {
-          await clickSafe(checkout.nextButton);
-        }
-        await page.waitForTimeout(1200);
-        continue;
-      }
-
-      await clickSafe(selectedScheduleLocator);
-      await page.waitForTimeout(500);
-      await clickSafe(checkout.nextButton);
-
-      dedicationStepOpened = await expect
-        .poll(
-          async () => {
-            const messageVisible = await checkout.messageTextarea.isVisible().catch(() => false);
-            const signatureVisible = await checkout.signatureInput.isVisible().catch(() => false);
-            const dedicationTitleVisible = await checkout.addMessage.isVisible().catch(() => false);
-            return messageVisible || signatureVisible || dedicationTitleVisible;
-          },
-          { timeout: 7000, message: 'Checkout should open dedication step after selecting a schedule' }
-        )
-        .toBeTruthy()
-        .then(() => true)
-        .catch(() => false);
-
-      if (dedicationStepOpened) {
-        break;
-      }
-
-      await page.waitForTimeout(1200);
-    }
-
-    expect(dedicationStepOpened, 'Dedication step should be reachable after selecting a delivery schedule').toBeTruthy();
+    await checkout.selectScheduleAndContinue();
   });
 
   await test.step('fill dedication and continue to payment step', async () => {
-    let dedicationInputsVisible = await checkout.messageTextarea.isVisible().catch(() => false);
-    if (!dedicationInputsVisible) {
-      await clickSafe(checkout.addMessage);
-      dedicationInputsVisible = await checkout.messageTextarea.isVisible().catch(() => false);
-    }
-
-    await expect(checkout.messageTextarea).toBeVisible({ timeout: 10000 });
-    await expect(checkout.signatureInput).toBeVisible({ timeout: 10000 });
-
-    await checkout.messageTextarea.fill('Prueba Automatizada');
-    await checkout.signatureInput.fill('Prueba QAGV');
-    await clickSafe(checkout.nextButton);
-
-    await expect(checkout.completeYouPayment).toBeVisible({ timeout: 10000 });
+    await checkout.fillDedicationAndContinue('Prueba Automatizada', 'Prueba QAGV');
     await checkout.selectOxxoPayment();
   });
 
