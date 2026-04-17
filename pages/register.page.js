@@ -56,14 +56,8 @@ class RegisterPage {
     this.nombreInput = page.getByRole('textbox', { name: /^nombre$/i }).first();
     this.apellidoInput = page.getByRole('textbox', { name: /^apellido$/i }).first();
 
-    // "¿Cómo nos referimos a ti?" — puede ser Vuetify select (combobox) o radio buttons
-    this.pronounCombobox = page
-      .getByRole('combobox')
-      .filter({ hasText: /referimos|pronombre|género|él|ella/i })
-      .first();
-    this.pronounComboboxByLabel = page.locator('[id*="pronoun"], [id*="gender"], [id*="refer"]').first();
-    // Locator genérico: primer combobox dentro del dialog (suele ser el campo de género)
-    this.pronounFirstCombobox = page.locator('.v-select, [role="combobox"]').first();
+    // "¿Cómo nos referimos a ti?" — radio buttons (confirmado en ejecución real)
+    this.pronounRadio = page.getByRole('radio').first();
 
     this.emailInput = page
       .getByRole('textbox', { name: /correo electrónico/i })
@@ -133,56 +127,15 @@ class RegisterPage {
   }
 
   /**
-   * Selecciona una opción en el campo "¿Cómo nos referimos a ti?".
-   * Intenta Vuetify combobox (abre overlay → primera opción) y radio buttons.
-   * Si el campo no se encuentra, continúa sin error (puede ser opcional).
+   * Selecciona la primera opción del campo "¿Cómo nos referimos a ti?" (radio button).
+   * Si el campo no se encuentra, continúa sin error (el campo puede ser opcional).
    */
   async selectPronouns() {
-    // Estrategia 1: buscar el combobox/select de Vuetify por label o atributo
-    const comboLocators = [this.pronounCombobox, this.pronounComboboxByLabel];
-    for (const locator of comboLocators) {
-      if (await locator.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await locator.click();
-        await this.page.waitForTimeout(300);
-        const firstOption = this.page
-          .locator('.v-overlay__content:visible .v-list-item, .v-overlay__content:visible [role="option"]')
-          .first();
-        if (await firstOption.isVisible({ timeout: 3000 }).catch(() => false)) {
-          await firstOption.click();
-          console.log('   ✅ Pronombre seleccionado (opción 1 del combobox)');
-          return true;
-        }
-        await this.page.keyboard.press('Escape').catch(() => {});
-      }
-    }
-
-    // Estrategia 2: radio buttons
-    const radioGroup = this.page.getByRole('radio').first();
-    if (await radioGroup.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await radioGroup.click();
+    if (await this.pronounRadio.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await this.pronounRadio.click();
       console.log('   ✅ Pronombre seleccionado (radio button)');
       return true;
     }
-
-    // Estrategia 3: cualquier combobox visible en el formulario de registro
-    // (útil si el label varía entre envs)
-    const anyCombobox = this.page
-      .getByRole('combobox')
-      .first();
-    if (await anyCombobox.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await anyCombobox.click();
-      await this.page.waitForTimeout(300);
-      const firstOpt = this.page
-        .locator('.v-overlay__content:visible .v-list-item')
-        .first();
-      if (await firstOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
-        await firstOpt.click();
-        console.log('   ✅ Pronombre seleccionado (combobox genérico)');
-        return true;
-      }
-      await this.page.keyboard.press('Escape').catch(() => {});
-    }
-
     console.log('   ⚠️  Campo "¿Cómo nos referimos a ti?" no encontrado — continuando sin selección');
     return false;
   }
