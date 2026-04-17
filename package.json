@@ -9,6 +9,10 @@
     "test:smoke:chromium": "playwright test tests/smoke --project=chromium",
     "test:api": "playwright test tests/api --project=chromium",
     "test:shipping": "playwright test tests/smoke/location/shipping-selector.spec.js --project=chromium",
+    "test:regression": "playwright test tests/regression --project=chromium",
+    "test:regression:auth": "playwright test tests/regression/auth --project=chromium",
+    "test:regression:catalog": "playwright test tests/regression/catalog --project=chromium",
+    "test:regression:location": "playwright test tests/regression/location --project=chromium",
     "report": "playwright show-report"
   },
   "repository": {
