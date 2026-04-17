@@ -50,6 +50,27 @@ module.exports = defineConfig({
   },
 
   projects: [
+    // ── Setup interactivo de OAuth (correr una vez localmente) ─────────────
+    // Uso: npm run auth:setup:google | auth:setup:facebook | auth:setup:apple
+    // Estos proyectos NO corren durante "npm test" — solo cuando se invocan
+    // explícitamente por nombre. Requieren modo headed (siempre forzado).
+    {
+      name: 'setup:google',
+      testMatch: '**/setup/google-auth.setup.js',
+      use: { headless: false },
+    },
+    {
+      name: 'setup:facebook',
+      testMatch: '**/setup/facebook-auth.setup.js',
+      use: { headless: false },
+    },
+    {
+      name: 'setup:apple',
+      testMatch: '**/setup/apple-auth.setup.js',
+      use: { headless: false },
+    },
+
+    // ── Proyectos de test regulares ────────────────────────────────────────
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
