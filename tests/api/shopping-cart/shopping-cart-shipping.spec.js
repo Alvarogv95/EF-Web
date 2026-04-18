@@ -22,15 +22,50 @@
  */
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
-const { MainCart } = require('../../../pages/main.cart');
-const { SecondaryCart } = require('../../../pages/components/secondary.cart');
-const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
-const { catalogPath } = require('../../../helpers/routes.helper');
 
 let sharedPage = null;
 let sharedContext = null;
 let storeId = 1;
 let cityId = 15696; // Monterrey fallback
+const KNOWN_PRODUCT_ID = 3; // "Clásico Amor con 12 Rosas Rojas" — stable test product
+
+function addProductPayload() {
+    return {
+        product: [{
+            id: KNOWN_PRODUCT_ID,
+            quantity: 1,
+            sold_by: 'main',
+            parent_product_id: null,
+            megamenu_category_id: 0,
+            megamenu_category_list_id: 0,
+            megamenu_subcategory_id: 0,
+            product_position: 1,
+            category_id: 1,
+            category_name: 'Más vendidos',
+        }],
+        shipping: { date: null, schedule: '', valid_until: '' },
+        storeId,
+        cityId,
+        fbp: '',
+    };
+}
+
+async function seedCartWithKnownProduct(page) {
+    await page.request.delete(`/api/shopping-cart/product/${KNOWN_PRODUCT_ID}`, {
+        data: { location: { storeId, cityId } },
+        failOnStatusCode: false,
+    }).catch(() => {});
+
+    const addResponse = await page.request.post('/api/shopping-cart/product', {
+        data: addProductPayload(),
+    });
+    expect(addResponse.status(), 'Adding the known product to cart should return 204').toBe(204);
+
+    const cartResponse = await page.request.get('/api/shopping-cart');
+    expect(cartResponse.status()).toBe(200);
+    const cart = await cartResponse.json();
+    expect(cart.products.count, 'Seeded cart should contain at least one product').toBeGreaterThan(0);
+}
 
 test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shipping', () => {
 
@@ -43,8 +78,6 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
         sharedPage = await sharedContext.newPage();
 
         const loginPage = new LoginPage(sharedPage);
-        const mainCart = new MainCart(sharedPage);
-        const secondaryCart = new SecondaryCart(sharedPage);
 
         // Login
         await loginPage.login(email, password);
@@ -64,21 +97,16 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
             } catch (_) {}
         }
 
-        // Clear cart then add one product so the shipping endpoint is meaningful
-        await sharedPage.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-        await mainCart.clearCartIfPresent().catch(() => {});
-
-        await sharedPage.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-        await addFirstProductToCart(sharedPage);
-        await secondaryCart.waitForSecondaryCart();
-        await secondaryCart.goToCart();
-        await sharedPage.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+        // Seed the cart through the API to avoid catalog/overlay flakiness in setup.
+        await seedCartWithKnownProduct(sharedPage);
     });
 
     test.afterAll(async () => {
         if (sharedPage) {
-            const mainCart = new MainCart(sharedPage);
-            await mainCart.clearCartIfPresent().catch(() => {});
+            await sharedPage.request.delete(`/api/shopping-cart/product/${KNOWN_PRODUCT_ID}`, {
+                data: { location: { storeId, cityId } },
+                failOnStatusCode: false,
+            }).catch(() => {});
         }
         await sharedContext?.close();
     });
