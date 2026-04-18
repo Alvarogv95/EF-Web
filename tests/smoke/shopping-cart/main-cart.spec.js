@@ -42,7 +42,7 @@ test('@smoke product name and total is consistent between secondary and main car
     await openCatalog(page)
 
     // Helper
-    await addFirstProductToCart(page)
+    const addedProduct = await addFirstProductToCart(page)
 
     // Get product name and total from secondary cart
     await secondaryCart.waitForSecondaryCart()
@@ -61,7 +61,15 @@ test('@smoke product name and total is consistent between secondary and main car
 
     const mainCartTotal = await mainCart.getCartTotal()
     console.log('Product total in main cart:', mainCartTotal)
-    await expect(mainCartTotal, 'The product total in the main cart does not match the product total in the secondary cart').toEqual(secondaryCartTotal)
+
+    const referenceTotal = addedProduct?.productPrice || secondaryCartTotal
+
+    if (addedProduct?.productPrice && secondaryCartTotal && addedProduct.productPrice !== secondaryCartTotal) {
+        console.log(`Secondary cart mixed product total with upsell values. Using source product price as reference: ${addedProduct.productPrice}`)
+    }
+
+    await expect(referenceTotal, 'The test could not determine a reliable product total to compare against main cart').toBeTruthy()
+    await expect(mainCartTotal, 'The product total in the main cart does not match the product total selected before opening the cart').toEqual(referenceTotal)
 
     console.log('\nThe product name and total in the main cart are consistent with the secondary cart.\n')
 

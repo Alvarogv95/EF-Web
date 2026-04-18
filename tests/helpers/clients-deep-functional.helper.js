@@ -1,30 +1,87 @@
 const { expect } = require('@playwright/test');
 
 async function closeVisibleDialog(page) {
-  const ariaClose = page.getByRole('button', { name: /cerrar ventana emergente/i }).first();
+  const activeDialog = page.getByRole('dialog').last();
+  const waitUntilHidden = async () => {
+    await page.waitForTimeout(250);
+    return !(await activeDialog.isVisible().catch(() => false));
+  };
+
+  const clickRobustly = async locator => {
+    try {
+      await locator.click({ timeout: 5000 });
+    } catch {
+      try {
+        await locator.click({ force: true, timeout: 5000 });
+      } catch {
+        await locator.dispatchEvent('click').catch(() => {});
+      }
+    }
+  };
+
+  const ariaClose = activeDialog.getByRole('button', { name: /cerrar ventana emergente|cerrar/i }).first();
   if (await ariaClose.isVisible().catch(() => false)) {
-    await ariaClose.click({ timeout: 5000 }).catch(async () => {
-      await ariaClose.click({ force: true, timeout: 5000 });
-    });
-    return;
+    await clickRobustly(ariaClose);
+    if (await waitUntilHidden()) {
+      return;
+    }
   }
 
-  const iconCloseBtn = page.locator('.v-overlay--active button:has(.mdi-close)').first();
+  const iconCloseBtn = activeDialog.locator('button:has(.mdi-close)').first();
   if (await iconCloseBtn.isVisible().catch(() => false)) {
-    await iconCloseBtn.click({ timeout: 5000 }).catch(async () => {
-      await iconCloseBtn.click({ force: true, timeout: 5000 });
-    });
-    return;
+    await clickRobustly(iconCloseBtn);
+    if (await waitUntilHidden()) {
+      return;
+    }
   }
 
   await page.keyboard.press('Escape').catch(() => {});
+  if (await waitUntilHidden()) {
+    return;
+  }
+
+  const scrim = page.locator('.v-overlay__scrim:visible').last();
+  if (await scrim.isVisible().catch(() => false)) {
+    await scrim.click({ force: true, position: { x: 5, y: 5 } }).catch(() => {});
+  }
 }
 
 async function selectFirstOptionFromCombo(page, comboLocator) {
-  await comboLocator.click({ timeout: 8000 });
+  await comboLocator.scrollIntoViewIfNeeded().catch(() => {});
+
+  const comboWrapper = comboLocator
+    .locator('xpath=ancestor::*[@role="combobox"][1]')
+    .first()
+    .or(comboLocator.locator('xpath=ancestor::*[contains(@class,"v-field")][1]').first());
+
+  try {
+    await comboLocator.click({ timeout: 8000 });
+  } catch {
+    try {
+      await comboLocator.click({ force: true, timeout: 5000 });
+    } catch {
+      const wrapperVisible = await comboWrapper.isVisible().catch(() => false);
+      if (wrapperVisible) {
+        await comboWrapper.click({ force: true, timeout: 5000 }).catch(() => {});
+      } else {
+        await comboLocator.focus().catch(() => {});
+      }
+    }
+  }
+
   const firstOption = page.getByRole('option').first();
+  const optionVisible = await firstOption.isVisible().catch(() => false);
+
+  if (!optionVisible) {
+    await page.keyboard.press('ArrowDown').catch(() => {});
+    await page.keyboard.press('Enter').catch(() => {});
+    return;
+  }
+
   await expect(firstOption, 'Dropdown should render at least one option').toBeVisible({ timeout: 8000 });
-  await firstOption.click();
+  await firstOption.click().catch(async () => {
+    await firstOption.click({ force: true, timeout: 5000 });
+  });
 }
 
 async function gotoPath(page, path) {

@@ -1,6 +1,10 @@
 // helpers de catalogo de productos
 const { expect } = require('@playwright/test');
 const { catalogPath } = require('./routes.helper');
+const { SelectDate } = require('./DateToday.helper');
+const { DetailsProducto } = require('../pages/detailsProduct');
+
+const DELIVERY_DATE_PLACEHOLDER = /^Fecha de entrega$/i;
 
 function isNavigationInterruption(error) {
     const message = String(error?.message || error || '');
@@ -67,7 +71,7 @@ async function getAddButton(page, index) {
         return addButtonByPlus;
     }
 
-    return page.locator('.d-flex.flex-row.align-center.justify-center.title-m-regular.h-100').nth(index);
+    return null;
 }
 
 async function getCartBadgeCount(page) {
@@ -110,36 +114,147 @@ async function waitForCartUpdateSignal(page, previousBadgeCount, productIndex) {
         .toBe(true);
 }
 
+async function getProductHrefFromListing(page, index) {
+    await ensureCatalogListingReady(page, index);
+
+    const productCard = page.locator('article').nth(index);
+    const hrefFromVisibleLink = await productCard
+        .locator('a[href^="/florerias-"]')
+        .first()
+        .getAttribute('href')
+        .catch(() => null);
+
+    if (hrefFromVisibleLink) {
+        return hrefFromVisibleLink;
+    }
+
+    const hrefFromCard = await productCard.evaluate((element) => {
+        const candidate = element.querySelector('a[href^="/florerias-"]');
+        return candidate?.getAttribute('href') || null;
+    }).catch(() => null);
+
+    if (hrefFromCard) {
+        return hrefFromCard;
+    }
+
+    throw new Error(`Could not resolve a PDP href from catalog card at index ${index}.`);
+}
+
+async function ensureDeliveryDateSelectedInPdp(page, detailsProduct) {
+    const readDeliveryDateText = async () =>
+        ((await detailsProduct.deliveryDate.textContent({ timeout: 1000 }).catch(() => '')) || '').trim();
+
+    const initialText = await readDeliveryDateText();
+    if (initialText && !DELIVERY_DATE_PLACEHOLDER.test(initialText)) {
+        return true;
+    }
+
+    const helperResult = await SelectDate(page).catch(() => false);
+    const updatedText = await readDeliveryDateText();
+
+    return Boolean(
+        helperResult ||
+        (updatedText && !DELIVERY_DATE_PLACEHOLDER.test(updatedText))
+    );
+}
+
+async function waitForPdpCartUpdateSignal(page, previousBadgeCount) {
+    const overlay = page
+        .locator('.v-overlay__content:visible')
+        .filter({ has: page.getByTestId('shopping-cart-gotocart').first() })
+        .last();
+
+    await expect
+        .poll(async () => {
+            if (await overlay.isVisible().catch(() => false)) {
+                return true;
+            }
+
+            const currentBadgeCount = await getCartBadgeCount(page);
+            return currentBadgeCount > previousBadgeCount;
+        }, {
+            message: 'PDP add-to-cart action was not reflected in overlay or cart badge',
+            timeout: 15000,
+        })
+        .toBe(true);
+}
+
+async function addProductThroughPdp(page, index) {
+    const previousBadgeCount = await getCartBadgeCount(page);
+    const productHref = await getProductHrefFromListing(page, index);
+
+    await page.goto(productHref, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+
+    const detailsProduct = new DetailsProducto(page);
+    await detailsProduct.waitForLoaded({ allowShippingGate: true });
+
+    const productName = await detailsProduct.getProductName().catch(() => null);
+    const productPrice = await detailsProduct.getProductPrice().catch(() => null);
+
+    const deliveryDateSelected = await ensureDeliveryDateSelectedInPdp(page, detailsProduct);
+    if (!deliveryDateSelected) {
+        throw new Error(`Could not select a valid delivery date from PDP for product index ${index}.`);
+    }
+
+    await detailsProduct.waitForLoaded({ allowShippingGate: true });
+    await detailsProduct.clickAddToCart();
+
+    const dateDialog = detailsProduct.getDeliveryDateDialog();
+    if (await dateDialog.isVisible().catch(() => false)) {
+        const deliveryDateResolved = await ensureDeliveryDateSelectedInPdp(page, detailsProduct);
+        if (!deliveryDateResolved) {
+            throw new Error(`PDP add-to-cart reopened the delivery-date dialog and it could not be resolved for product index ${index}.`);
+        }
+
+        await detailsProduct.clickAddToCart();
+    }
+
+    await waitForPdpCartUpdateSignal(page, previousBadgeCount);
+
+    return {
+        source: 'pdp',
+        productName,
+        productPrice,
+        productHref,
+    };
+}
+
 async function addProductToCart(page, index) {
     for (let attempt = 0; attempt < 3; attempt++) {
         await ensureCatalogListingReady(page, index);
 
-        const productCard = page.locator('article').nth(index);
-        const previousBadgeCount = await getCartBadgeCount(page);
         const addButton = await getAddButton(page, index);
 
-        await productCard.scrollIntoViewIfNeeded().catch(() => {});
-
-        if (!(await addButton.isVisible().catch(() => false))) {
-            const productCardImage = productCard.locator('.v-img__img.v-img__img--cover:not(.v-img__img--preload)').first();
-            await productCardImage.hover().catch(() => {});
-        }
-
         try {
-            await expect(addButton, 'The add-to-cart CTA should be visible before click').toBeVisible({ timeout: 5000 });
-            await addButton.click({ timeout: 5000 });
-        } catch (error) {
-            if (isPageClosedError(error)) {
-                throw error;
+            if (!addButton) {
+                const pdpProductDetails = await addProductThroughPdp(page, index);
+                console.log('Product opened in PDP and added to cart');
+                return pdpProductDetails;
             }
 
-            await addButton.click({ force: true, timeout: 5000 });
-        }
+            const productCard = page.locator('article').nth(index);
+            const previousBadgeCount = await getCartBadgeCount(page);
+            const productName = ((await productCard.locator('p, h2, h3, h4').first().textContent().catch(() => '')) || '').trim() || null;
+            const productPrice = ((await productCard.locator('.currency__integer').first().textContent().catch(() => '')) || '').trim() || null;
 
-        try {
+            await productCard.scrollIntoViewIfNeeded().catch(() => {});
+
+            if (!(await addButton.isVisible().catch(() => false))) {
+                const productCardImage = productCard.locator('.v-img__img.v-img__img--cover:not(.v-img__img--preload)').first();
+                await productCardImage.hover().catch(() => {});
+            }
+
+            await expect(addButton, 'The add-to-cart CTA should be visible before click').toBeVisible({ timeout: 5000 });
+            await addButton.click({ timeout: 5000 });
+
             await waitForCartUpdateSignal(page, previousBadgeCount, index);
             console.log('Product hover and click completed');
-            return;
+            return {
+                source: 'listing',
+                productName,
+                productPrice,
+            };
         } catch (error) {
             if (isPageClosedError(error)) {
                 throw error;
@@ -155,11 +270,11 @@ async function addProductToCart(page, index) {
 }
 
 async function addFirstProductToCart(page) {
-    await addProductToCart(page, 0)
+    return await addProductToCart(page, 0)
 } // end async function
 
 async function addSecondProductToCart(page){
-    await addProductToCart(page, 1)
+    return await addProductToCart(page, 1)
 }
 
 module.exports = {

@@ -121,6 +121,10 @@ class DetailsProducto {
     async getProductName() {
         return (await this.productTitle.textContent())?.trim();
     }
+
+    async getProductPrice() {
+        return (await this.priceInteger.textContent())?.trim();
+    }
 }
 
 module.exports = { DetailsProducto };

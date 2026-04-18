@@ -4,12 +4,24 @@ const t = require('../../helpers/storefront.testids');
 class SecondaryCart {
   constructor(page) {
     this.page = page;
+    this.goToCartButtonByText = page.getByRole('button', { name: /ir al carrito|go to cart/i }).first();
+    this.goToCartButtonByTestId = page.getByTestId(t.cart.goToCart).first();
+    this.overlayCandidates = page.locator('.v-overlay__content:visible');
 
     // Siempre trabajar sobre el overlay visible más reciente
-    this.container = page
-      .locator('.v-overlay__content:visible')
-      .filter({ has: page.getByTestId(t.cart.goToCart).first() })
-      .last();
+    this.container = this.overlayCandidates
+      .filter({ has: this.goToCartButtonByText })
+      .last()
+      .or(
+        this.overlayCandidates
+          .filter({ has: this.goToCartButtonByTestId })
+          .last()
+      )
+      .or(
+        this.overlayCandidates
+          .filter({ hasText: /Agregaste al carrito|Seguir explorando|Ir al carrito/i })
+          .last()
+      );
     this.successMessage = this.container
       .locator('.d-flex.align-center.text-black-primary.ga-1.body-1-semibold')
       .or(this.container.getByText(/Agregaste al carrito/i).first());
@@ -33,8 +45,14 @@ class SecondaryCart {
       .first();
 
     this.productTotal = this.container.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer');
-    this.productGoToCartButton = this.container.getByTestId(t.cart.goToCart).first();
-    this.cartDeleteIcon = this.container.locator('.mt-auto > .v-btn').first();
+    this.productGoToCartButton = this.container
+      .getByRole('button', { name: /ir al carrito|go to cart/i })
+      .first()
+      .or(this.container.getByTestId(t.cart.goToCart).first());
+    this.cartDeleteIcon = this.container
+      .getByRole('button', { name: /eliminar|borrar|remove/i })
+      .first()
+      .or(this.container.locator('.mt-auto > .v-btn').first());
     this.openCartButton = this.page.getByRole('button', { name: /abrir carrito de compras/i }).first();
 
  
@@ -96,6 +114,11 @@ class SecondaryCart {
   }
 
   async getProductPrice() {
+    const anchoredAmounts = await this.getAnchoredProductAmounts();
+    if (anchoredAmounts.length) {
+      return anchoredAmounts.at(-1) || null;
+    }
+
     if (!(await this.productAmount.isVisible().catch(() => false))) {
       return null;
     }
@@ -104,12 +127,77 @@ class SecondaryCart {
   }
 
   async getProductTotal() {
-    if (!(await this.productTotal.isVisible().catch(() => false))) {
-      return null;
+    const anchoredAmounts = await this.getAnchoredProductAmounts();
+    if (anchoredAmounts.length) {
+      return anchoredAmounts.at(-1) || null;
     }
 
-    await expect(this.productTotal, 'The product total in the secondary cart is not visible').toBeVisible({ timeout: 15000 });
-    return (await this.productTotal.textContent())?.trim();
+    const nonArticleAmount = await this.container
+      .locator('.currency__integer')
+      .evaluateAll((nodes) => {
+        const primaryAmountNode = nodes.find((node) => !node.closest('article'));
+        return primaryAmountNode?.textContent?.trim() || null;
+      })
+      .catch(() => null);
+
+    if (nonArticleAmount) {
+      return nonArticleAmount;
+    }
+
+    // En la UI actual el secondary cart no siempre expone un "total" separado
+    // y además mezcla precios de upsell dentro del mismo overlay.
+    // Tomamos el último monto visible del bloque principal antes de "Complementa tu regalo".
+    const containerText = await this.container
+      .evaluate((element) => element.innerText || '')
+      .catch(() => '');
+
+    if (containerText) {
+      const primarySection = containerText.split(/Complementa tu regalo/i)[0] || containerText;
+      const currencyMatches = Array.from(primarySection.matchAll(/\$\s*([0-9.,]+)/g));
+      const lastPrimaryAmount = currencyMatches.at(-1)?.[1]?.replace(/,/g, '').trim();
+
+      if (lastPrimaryAmount) {
+        return lastPrimaryAmount;
+      }
+    }
+
+    if (await this.productTotal.isVisible().catch(() => false)) {
+      await expect(this.productTotal, 'The product total in the secondary cart is not visible').toBeVisible({ timeout: 15000 });
+      return (await this.productTotal.textContent())?.trim();
+    }
+
+    const fallbackAmount = await this.getProductPrice();
+    if (fallbackAmount) {
+      return fallbackAmount;
+    }
+
+    return null;
+  }
+
+  async getAnchoredProductAmounts() {
+    if (!(await this.productName.isVisible().catch(() => false))) {
+      return [];
+    }
+
+    return await this.productName
+      .evaluate((nameNode) => {
+        let current = nameNode;
+
+        while (current) {
+          const amounts = Array.from(current.querySelectorAll('.currency__integer'))
+            .map((node) => node.textContent?.trim() || '')
+            .filter(Boolean);
+
+          if (amounts.length) {
+            return amounts;
+          }
+
+          current = current.parentElement;
+        }
+
+        return [];
+      })
+      .catch(() => []);
   }
 
   async validateBasicProductInfo() {
@@ -141,9 +229,20 @@ class SecondaryCart {
   }
 
   async deleteProduct() {
-    await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not visible').toBeVisible({ timeout: 15000 });
-    await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not enabled').toBeEnabled({ timeout: 15000 });
-    await this.cartDeleteIcon.click();
+    const deleteButtonVisible = await this.cartDeleteIcon.isVisible().catch(() => false);
+
+    if (deleteButtonVisible) {
+      await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not enabled').toBeEnabled({ timeout: 15000 });
+      await this.cartDeleteIcon.click();
+      return;
+    }
+
+    console.log('⚠️ Secondary cart did not expose a delete control in this run. Falling back to main cart cleanup.');
+
+    await this.goToCart();
+    const { MainCart } = require('../main.cart');
+    const mainCart = new MainCart(this.page);
+    await mainCart.clearCartIfPresent(10, { strict: true });
   }
 
   async goToCart() {
@@ -156,6 +255,10 @@ class SecondaryCart {
         await this.productGoToCartButton.click({ force: true, timeout: 5000 });
       });
       await shoppingCartNavigation;
+
+      if (!/shoppingcart/.test(this.page.url())) {
+        await this.page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
+      }
     } catch {
       await this.page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
     }

@@ -39,13 +39,13 @@ test.describe('Clients account hub smoke', () => {
       expect(response?.status(), 'The /clients route should not return server error').toBeLessThan(500);
       await page.waitForLoadState('networkidle').catch(() => {});
 
-      // Verificamos señales de layout autenticado sin depender de copy exacto.
       const hasAccountShell = await expect
         .poll(async () => {
-          const onClientsPath = /\/clients(?:\/)?(?:\?|#|$)/i.test(page.url());
+          const onClientsPath = /\/clients(?:\/|$)/i.test(page.url());
           const menuVisible = await page.getByTestId(t.auth.userMenuActivator).isVisible().catch(() => false);
-          const mainVisible = await page.locator('main').first().isVisible().catch(() => false);
-          return onClientsPath && menuVisible && mainVisible;
+          const asideVisible = await page.locator('aside nav, [role="complementary"] nav').first().isVisible().catch(() => false);
+          const pageHeadingVisible = await page.getByRole('heading', { level: 1 }).first().isVisible().catch(() => false);
+          return onClientsPath && menuVisible && asideVisible && pageHeadingVisible;
         }, { timeout: 15000 })
         .toBe(true)
         .then(() => true)
@@ -62,9 +62,11 @@ test.describe('Clients account hub smoke', () => {
       const profileUiVisible = await expect
         .poll(async () => {
           const onPath = /\/clients\/my-info(?:\/)?(?:\?|#|$)/i.test(page.url());
-          const phoneVisible = await page.getByTestId(t.ui.phone).isVisible().catch(() => false);
           const userMenuVisible = await page.getByTestId(t.auth.userMenuActivator).isVisible().catch(() => false);
-          return onPath && userMenuVisible && phoneVisible;
+          const headingVisible = await page.getByText(/^Mi perfil$/i).first().isVisible().catch(() => false);
+          const phoneSectionVisible = await page.getByText(/n[uú]mero de tel[eé]fono/i).first().isVisible().catch(() => false);
+          const editCount = await page.getByText(/^Editar$/i).count().catch(() => 0);
+          return onPath && userMenuVisible && headingVisible && (phoneSectionVisible || editCount >= 3);
         }, { timeout: 15000 })
         .toBe(true)
         .then(() => true)
@@ -78,15 +80,15 @@ test.describe('Clients account hub smoke', () => {
       expect(response?.status(), 'The /clients/address route should not return server error').toBeLessThan(500);
       await page.waitForLoadState('networkidle').catch(() => {});
 
-      // No hay test-id estable para este módulo, así que usamos señales robustas:
-      // ruta correcta + main renderizado + ausencia de pantallas de error comunes.
       const hasAddressShell = await expect
         .poll(async () => {
           const onPath = /\/clients\/address(?:\/)?(?:\?|#|$)/i.test(page.url());
-          const mainVisible = await page.locator('main').first().isVisible().catch(() => false);
+          const headingVisible = await page.getByText(/^Direcciones de env[ií]o$/i).first().isVisible().catch(() => false);
+          const createAddressVisible = await page.getByRole('button', { name: /agregar una nueva direcci[oó]n/i }).first().isVisible().catch(() => false);
+          const addressCardsCount = await page.locator('button').filter({ has: page.locator('img') }).count().catch(() => 0);
           const has404 = await page.getByText(/Esta p[aá]gina no existe/i).first().isVisible().catch(() => false);
           const has502 = await page.getByRole('heading', { name: /502 Bad Gateway/i }).isVisible().catch(() => false);
-          return onPath && mainVisible && !has404 && !has502;
+          return onPath && headingVisible && (createAddressVisible || addressCardsCount > 0) && !has404 && !has502;
         }, { timeout: 15000 })
         .toBe(true)
         .then(() => true)

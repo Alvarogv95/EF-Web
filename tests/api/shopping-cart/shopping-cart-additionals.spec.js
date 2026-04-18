@@ -15,7 +15,6 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
 const { MainCart } = require('../../../pages/main.cart');
-const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
@@ -25,6 +24,8 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
     let additionalsBody = null;
 
     test.beforeAll(async ({ browser }) => {
+        test.setTimeout(90000);
+
         const email = process.env.EF_USER;
         const password = process.env.EF_PASS;
         if (!email || !password) return; // skip guard handled per-test
@@ -34,7 +35,6 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
 
         const loginPage = new LoginPage(page);
         const mainCart = new MainCart(page);
-        const secondaryCart = new SecondaryCart(page);
 
         // Login
         await loginPage.login(email, password);
@@ -45,27 +45,20 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
         await mainCart.clearCartIfPresent().catch(() => {});
 
-        // Register response listener BEFORE triggering the cart page load
-        const captured = new Promise((resolve) => {
-            context.on('response', async (res) => {
-                if (res.url().includes('/api/shopping-cart/additionals') && res.status() === 200) {
-                    const json = await res.json().catch(() => null);
-                    if (json) {
-                        additionalsBody = json;
-                        resolve();
-                    }
-                }
-            });
-        });
-
         // Add product — going to cart will fire the additionals call
         await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
         await addFirstProductToCart(page);
-        await secondaryCart.waitForSecondaryCart();
-        await secondaryCart.goToCart();
+
+        const additionalsResponsePromise = page.waitForResponse(
+            res => res.url().includes('/api/shopping-cart/additionals') && res.status() === 200,
+            { timeout: 20000 }
+        );
+
+        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
 
-        await Promise.race([captured, page.waitForTimeout(15000)]);
+        const additionalsResponse = await additionalsResponsePromise.catch(() => null);
+        additionalsBody = await additionalsResponse?.json().catch(() => null);
 
         // Cleanup
         await mainCart.clearCartIfPresent().catch(() => {});
