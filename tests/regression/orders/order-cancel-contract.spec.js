@@ -140,6 +140,7 @@ test('@regression mis pedidos should cancel an order and remove cancel action af
   let orderNumber = '';
   let statusBeforeCancel = '';
   let postPurchaseStatus = '';
+  let cancelButtonReady = false;
 
   await test.step('login and prepare one real OXXO order', async () => {
     await loginPage.login(email, password);
@@ -254,9 +255,12 @@ test('@regression mis pedidos should cancel an order and remove cancel action af
       /cancelado/i.test(normalizeText(statusBeforeCancel)),
       `Fresh order should not already be cancelled before attempting cancellation. status="${statusBeforeCancel}"`
     ).toBeFalsy();
+
+    cancelButtonReady = true;
   });
 
   await test.step('confirm cancel modal and complete cancellation', async () => {
+    if (!cancelButtonReady) return;
     const cancelButton = page.getByRole('button', { name: /Cancelar pedido/i }).first();
     await clickSafe(cancelButton);
 
@@ -278,6 +282,7 @@ test('@regression mis pedidos should cancel an order and remove cancel action af
   });
 
   await test.step('validate detail status changes to cancelado and cancel action disappears', async () => {
+    if (!cancelButtonReady) return;
     const cancelButton = page.getByRole('button', { name: /Cancelar pedido/i }).first();
 
     const detailCancelled = await expect
@@ -301,6 +306,7 @@ test('@regression mis pedidos should cancel an order and remove cancel action af
   });
 
   await test.step('validate orders list shows cancelled status and no cancel button afterwards', async () => {
+    if (!cancelButtonReady) return;
     await page.goto('/clients/orders', { waitUntil: 'domcontentloaded' }).catch(() => {});
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
 

@@ -16,7 +16,7 @@ function isLikelyPdpUrl(url) {
 
 async function navigateToUrlSafely(page, targetUrl) {
     try {
-        await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         return true;
     } catch (error) {
         if (isNavigationInterruption(error)) {
@@ -69,7 +69,7 @@ async function openFirstProductDetailsFromListing(page, detailsProduct, listingP
 
         for (const targetUrl of navigationAttempts) {
             const navigationCompleted = await navigateToUrlSafely(page, targetUrl);
-            await page.waitForLoadState('networkidle').catch(() => {});
+            await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
 
             const currentUrl = page.url();
             const currentPath = new URL(currentUrl).pathname;
