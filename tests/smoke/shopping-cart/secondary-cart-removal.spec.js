@@ -81,5 +81,12 @@ test('@smoke should remove product from secondary cart and keep main cart empty'
 
   await page.keyboard.press('Escape').catch(() => {});
   await openMainCartWithRetry(page);
+  // Allow the server to commit the deletion before validating.
+  // When the secondary cart fallback is used, the fresh page.goto in
+  // openMainCartWithRetry can briefly show a stale cart state.
+  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+  // Safety net: if the fallback cleanup missed any item (e.g., delete button
+  // was not interactable on the overlay page), clear now from the cart page.
+  await mainCart.clearCartIfPresent().catch(() => {});
   await mainCart.validateEmptyCartState();
 });

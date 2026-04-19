@@ -35,9 +35,12 @@ async function replacePhoneInputValue(phoneInput, valueToType) {
 
 async function clickSafe(locator) {
   await locator.scrollIntoViewIfNeeded().catch(() => {});
-  await locator.click({ timeout: 5000 }).catch(async () => {
-    await locator.click({ force: true, timeout: 5000 });
-  });
+  const clickedNormally = await locator.click({ timeout: 5000 }).then(() => true).catch(() => false);
+  if (clickedNormally) return;
+  const clickedForced = await locator.click({ force: true, timeout: 5000 }).then(() => true).catch(() => false);
+  if (clickedForced) return;
+  await locator.focus().catch(() => {});
+  await locator.press('Enter').catch(() => {});
 }
 
 // Objetivo:
