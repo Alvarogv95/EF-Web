@@ -45,7 +45,13 @@
  */
 const { test, expect } = require('@playwright/test');
 const { LoginPage }    = require('../../../pages/login.page');
-const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
+const {
+    KNOWN_PRODUCT_ID,
+    clearProductFromCart,
+    resolveCartLocation,
+    seedCartWithKnownProduct,
+} = require('../../helpers/cart-api.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 const ENDPOINT = '/api/checkout/payment-method';
 
@@ -55,16 +61,21 @@ const KNOWN_METHOD_TYPES = ['credit', 'debit', 'paypal', 'oxxo', 'spei', 'mercad
 let sharedContext = null;
 let sharedPage    = null;
 let paymentBody   = null;
+let cartLocation  = null;
+let suiteLock     = null;
 
 // ─── Suite ────────────────────────────────────────────────────────────────────
 
 test.describe.serial('Checkout Payment Method API — /api/checkout/payment-method', () => {
 
     test.beforeAll(async ({ browser }) => {
+        test.setTimeout(90000);
+
         const email    = process.env.EF_USER;
         const password = process.env.EF_PASS;
         if (!email || !password) return;
 
+        suiteLock = await acquireSuiteLock('cart-authenticated-api');
         sharedContext = await browser.newContext();
         sharedPage    = await sharedContext.newPage();
 
@@ -76,10 +87,9 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
             'User should be logged in before probing payment methods'
         ).toContainText(/hola/i, { timeout: 15000 });
 
-        // Add at least one product so installment totals are meaningful
-        await sharedPage.goto('/florerias-nuevo-leon/monterrey', { waitUntil: 'domcontentloaded' });
-        await sharedPage.waitForLoadState('networkidle').catch(() => {});
-        try { await addFirstProductToCart(sharedPage); await sharedPage.waitForTimeout(2000); } catch (_) {}
+        // Seed cart through API to avoid slow catalog/UI setup and cross-test flakiness.
+        cartLocation = await resolveCartLocation(sharedPage, sharedContext);
+        await seedCartWithKnownProduct(sharedPage, cartLocation);
 
         // Fetch payment methods once — reused across all tests
         const res = await sharedPage.request.get(ENDPOINT);
@@ -88,7 +98,11 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
     });
 
     test.afterAll(async () => {
+        if (sharedPage && cartLocation) {
+            await clearProductFromCart(sharedPage, { ...cartLocation, productId: KNOWN_PRODUCT_ID }).catch(() => {});
+        }
         await sharedContext?.close();
+        await releaseSuiteLock(suiteLock);
     });
 
     test.beforeEach(({ }, testInfo) => {

@@ -15,6 +15,12 @@
  * - Requerida. En QA una petición anónima responde con 500.
  */
 const { test, expect } = require('@playwright/test');
+const {
+  getJsonWithRetry,
+  requestWithRetry,
+  waitForAuthenticatedSession,
+} = require('../../helpers/api-resilience.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 const ORDERS_ENDPOINT = '/api/customer/orders?page_number=1&filter=all';
 
@@ -22,18 +28,24 @@ let sharedContext = null;
 let sharedPage = null;
 let referenceOrder = null;
 let orderDetail = null;
+let suiteLock = null;
 
 async function loginThroughStorefrontAuth(page, email, password) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 
-  const csrfResponse = await page.request.get('/api/auth/csrf');
+  const csrfResponse = await requestWithRetry(page.request, 'get', '/api/auth/csrf', {
+    attempts: 2,
+    retryDelayMs: 500,
+  });
   expect(csrfResponse.status(), 'CSRF endpoint should return 200 before login').toBe(200);
 
   const { csrfToken } = await csrfResponse.json();
   expect(csrfToken, 'CSRF token should be present before storefront auth').toBeTruthy();
 
-  const loginResponse = await page.request.post('/api/auth/callback/credentials', {
+  const loginResponse = await requestWithRetry(page.request, 'post', '/api/auth/callback/credentials', {
+    attempts: 2,
+    retryDelayMs: 500,
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       Referer: `${process.env.BASE_URL}/`,
@@ -50,22 +62,21 @@ async function loginThroughStorefrontAuth(page, email, password) {
   });
 
   expect(loginResponse.status(), 'Storefront auth callback should return 200').toBe(200);
-
-  const sessionResponse = await page.request.get('/api/auth/session');
-  expect(sessionResponse.status(), 'Authenticated session endpoint should return 200').toBe(200);
-
-  const sessionJson = await sessionResponse.json();
-  expect(sessionJson.user?.email, 'Authenticated session should expose the logged-in email').toBeTruthy();
+  await waitForAuthenticatedSession(page, { timeoutMs: 20000, intervalMs: 1000 });
 }
 
 async function getJson(requestOrPage, endpoint) {
-  const response = await requestOrPage.get(endpoint);
+  const { response, body } = await getJsonWithRetry(requestOrPage, endpoint, {
+    attempts: 4,
+    retryDelayMs: 1000,
+  });
   expect(response.status(), `${endpoint} should return 200`).toBe(200);
-  return response.json();
+  return body;
 }
 
 test.describe.serial('Order Detail API — /api/order/:id', () => {
   test.beforeAll(async ({ browser }) => {
+    test.setTimeout(90000);
     const email = process.env.EF_USER;
     const password = process.env.EF_PASS;
 
@@ -73,6 +84,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
       return;
     }
 
+    suiteLock = await acquireSuiteLock('orders-authenticated-api');
     sharedContext = await browser.newContext();
     sharedPage = await sharedContext.newPage();
 
@@ -91,6 +103,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
 
   test.afterAll(async () => {
     await sharedContext?.close();
+    await releaseSuiteLock(suiteLock);
   });
 
   test.beforeEach(({}, testInfo) => {

@@ -2,6 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { HomePage } = require('../../../pages/home.page');
 const { DetailsProducto } = require('../../../pages/detailsProduct');
 const { openFirstProductDetailsFromListing } = require('../../../helpers/product-details.helper');
+const {
+  clickViewGiftsFromHome,
+  getSelectedHomeDeliveryDateText,
+  selectHomeDeliveryDate,
+  selectHomeLocation,
+} = require('../../helpers/home-shipping-selector.helper');
 
 const DELIVERY_DATE_PLACEHOLDER = /^Fecha de entrega$/i;
 
@@ -49,7 +55,7 @@ test('@smoke should keep shipping flow available from home to listing and PDP', 
   const detailsProduct = new DetailsProducto(page);
 
   await home.goto();
-  const locationSelected = await home.selectLocation('Nuevo León', 'Monterrey')
+  const locationSelected = await selectHomeLocation(page, 'Nuevo León', 'Monterrey')
     .then(() => true)
     .catch(() => false);
 
@@ -57,20 +63,20 @@ test('@smoke should keep shipping flow available from home to listing and PDP', 
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
 
-    const locationSelectedAfterReload = await home.selectLocation('Nuevo León', 'Monterrey')
+    const locationSelectedAfterReload = await selectHomeLocation(page, 'Nuevo León', 'Monterrey')
       .then(() => true)
       .catch(() => false);
 
     test.skip(!locationSelectedAfterReload, 'Could not select state/city in this QA run after retry.');
   }
 
-  await home.selectDeliveryDate();
+  await selectHomeDeliveryDate(page);
 
-  const selectedHomeDate = await home.getSelectedDeliveryDateText();
+  const selectedHomeDate = await getSelectedHomeDeliveryDateText(page);
   expect(selectedHomeDate, 'Home shipping selector should keep a selected delivery date').toBeTruthy();
   expect(selectedHomeDate).not.toMatch(DELIVERY_DATE_PLACEHOLDER);
 
-  await home.clickViewGifts();
+  await clickViewGiftsFromHome(page);
   await expect(page, 'The home shipping selector should route to a listing page').toHaveURL(/florerias|nuevo-leon|monterrey/i);
 
   const listingPath = page.url();

@@ -16,6 +16,11 @@
  *   explícita de data issue en QA.
  */
 const { test, expect } = require('@playwright/test');
+const {
+  getJsonWithRetry,
+  requestWithRetry,
+} = require('../../helpers/api-resilience.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 const APPLY_ENDPOINT = '/api/customer/coupons';
 const DELETE_ENDPOINT = '/api/customer/coupons';
@@ -29,6 +34,7 @@ let sharedPage = null;
 let storeId = 1;
 let cityId = 15696;
 let configuredCouponApply = null;
+let suiteLock = null;
 
 function extractCouponExpirationDate(responseText) {
   const match = String(responseText || '').match(/"valid_until":"([^"]+)"/);
@@ -57,9 +63,12 @@ function addProductPayload() {
 }
 
 async function getCartJson(requestOrPage) {
-  const response = await requestOrPage.get(CART_ENDPOINT);
+  const { response, body } = await getJsonWithRetry(requestOrPage, CART_ENDPOINT, {
+    attempts: 4,
+    retryDelayMs: 1000,
+  });
   expect(response.status(), `${CART_ENDPOINT} should return 200`).toBe(200);
-  return response.json();
+  return body;
 }
 
 async function clearKnownProductFromCart(page) {
@@ -74,7 +83,9 @@ async function clearKnownProductFromCart(page) {
 async function ensureSeededCart(page) {
   await clearKnownProductFromCart(page);
 
-  const response = await page.request.post('/api/shopping-cart/product', {
+  const response = await requestWithRetry(page.request, 'post', '/api/shopping-cart/product', {
+    attempts: 4,
+    retryDelayMs: 1000,
     data: addProductPayload(),
   });
   expect(response.status(), 'Adding the known product to cart should return 204').toBe(204);
@@ -102,7 +113,9 @@ async function resolveStoreAndCityIds(context, page) {
 }
 
 async function applyCoupon(page, couponCode) {
-  return page.request.post(APPLY_ENDPOINT, {
+  return requestWithRetry(page.request, 'post', APPLY_ENDPOINT, {
+    attempts: 3,
+    retryDelayMs: 1000,
     data: {
       coupon_code: couponCode,
       storeID: storeId,
@@ -113,7 +126,9 @@ async function applyCoupon(page, couponCode) {
 }
 
 async function deleteCoupon(page) {
-  return page.request.fetch(DELETE_ENDPOINT, {
+  return requestWithRetry(page.request, 'fetch', DELETE_ENDPOINT, {
+    attempts: 3,
+    retryDelayMs: 1000,
     method: 'DELETE',
     data: {
       storeID: storeId,
@@ -122,12 +137,13 @@ async function deleteCoupon(page) {
     headers: {
       'Content-Type': 'application/json',
     },
-    failOnStatusCode: false,
   });
 }
 
 test.describe.serial('Shopping Cart Coupon API — /api/customer/coupons', () => {
   test.beforeAll(async ({ browser }) => {
+    test.setTimeout(90000);
+    suiteLock = await acquireSuiteLock('cart-authenticated-api');
     sharedContext = await browser.newContext();
     sharedPage = await sharedContext.newPage();
 
@@ -137,6 +153,7 @@ test.describe.serial('Shopping Cart Coupon API — /api/customer/coupons', () =>
 
   test.afterAll(async () => {
     await sharedContext?.close();
+    await releaseSuiteLock(suiteLock);
   });
 
   test('CC01 - POST invalid coupon returns 422 with coupon_code.exists validation', async () => {

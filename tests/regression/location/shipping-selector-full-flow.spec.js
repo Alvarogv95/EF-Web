@@ -3,6 +3,12 @@ const { HomePage } = require('../../../pages/home.page');
 const { DetailsProducto } = require('../../../pages/detailsProduct');
 const { Search } = require('../../../pages/components/search');
 const { openFirstProductDetailsFromListing } = require('../../../helpers/product-details.helper');
+const {
+    clickViewGiftsFromHome,
+    getSelectedHomeDeliveryDateText,
+    selectHomeDeliveryDate,
+    selectHomeLocation,
+} = require('../../helpers/home-shipping-selector.helper');
 
 const DELIVERY_DATE_PLACEHOLDER = /^Fecha de entrega$/i;
 const STATE = 'Nuevo León';
@@ -36,7 +42,7 @@ test.describe('Location — Flujo completo del Shipping Selector (Home → Listi
         await test.step(`navigate to home and select location: ${STATE} > ${CITY}`, async () => {
             await home.goto();
 
-            const locationSelected = await home.selectLocation(STATE, CITY)
+            const locationSelected = await selectHomeLocation(page, STATE, CITY)
                 .then(() => true)
                 .catch(() => false);
 
@@ -45,7 +51,7 @@ test.describe('Location — Flujo completo del Shipping Selector (Home → Listi
                 await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
                 await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
 
-                const retryOk = await home.selectLocation(STATE, CITY)
+                const retryOk = await selectHomeLocation(page, STATE, CITY)
                     .then(() => true)
                     .catch(() => false);
 
@@ -57,9 +63,9 @@ test.describe('Location — Flujo completo del Shipping Selector (Home → Listi
 
         // ── Paso 2: Seleccionar fecha de entrega ─────────────────────────────────
         await test.step('select delivery date and validate it is set (not placeholder)', async () => {
-            await home.selectDeliveryDate();
+            await selectHomeDeliveryDate(page);
 
-            const selectedDate = await home.getSelectedDeliveryDateText();
+            const selectedDate = await getSelectedHomeDeliveryDateText(page);
             expect(selectedDate, 'A delivery date should be selected (not placeholder)').toBeTruthy();
             expect(selectedDate, 'Selected date should not be the empty placeholder').not.toMatch(DELIVERY_DATE_PLACEHOLDER);
 
@@ -68,7 +74,7 @@ test.describe('Location — Flujo completo del Shipping Selector (Home → Listi
 
         // ── Paso 3: Click en "Ver regalos" → listing ─────────────────────────────
         await test.step('click "Ver regalos" and validate navigation to catalog listing', async () => {
-            await home.clickViewGifts();
+            await clickViewGiftsFromHome(page);
 
             await expect(
                 page,

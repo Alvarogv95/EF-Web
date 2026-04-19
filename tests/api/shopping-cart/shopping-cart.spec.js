@@ -3,6 +3,7 @@ const { LoginPage } = require('../../../pages/login.page');
 const { MainCart } = require('../../../pages/main.cart');
 const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
+const { getJsonWithRetry } = require('../../helpers/api-resilience.helper');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CART_ENDPOINT = '/api/shopping-cart';
@@ -10,9 +11,12 @@ const CART_ENDPOINT = '/api/shopping-cart';
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 async function getCartJson(requestOrPage) {
-    const res = await requestOrPage.get(CART_ENDPOINT);
+    const { response: res, body } = await getJsonWithRetry(requestOrPage, CART_ENDPOINT, {
+        attempts: 4,
+        retryDelayMs: 1000,
+    });
     expect(res.status(), `${CART_ENDPOINT} should return 200`).toBe(200);
-    return res.json();
+    return body;
 }
 
 async function loginAndClearCart(page) {

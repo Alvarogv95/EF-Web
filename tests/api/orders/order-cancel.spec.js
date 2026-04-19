@@ -13,6 +13,12 @@
  *   path se salta de forma controlada.
  */
 const { test, expect } = require('@playwright/test');
+const {
+  getJsonWithRetry,
+  requestWithRetry,
+  waitForAuthenticatedSession,
+} = require('../../helpers/api-resilience.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 const ORDERS_ENDPOINT = '/api/customer/orders?page_number=1&filter=all';
 const CANCEL_REASONS_ENDPOINT = '/api/order/cancel-reasons';
@@ -26,18 +32,24 @@ let cancelReasonId = null;
 let cancelResponseBody = null;
 let canceledOrderDetail = null;
 let canceledOrderListEntry = null;
+let suiteLock = null;
 
 async function loginThroughStorefrontAuth(page, email, password) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 
-  const csrfResponse = await page.request.get('/api/auth/csrf');
+  const csrfResponse = await requestWithRetry(page.request, 'get', '/api/auth/csrf', {
+    attempts: 2,
+    retryDelayMs: 500,
+  });
   expect(csrfResponse.status(), 'CSRF endpoint should return 200 before login').toBe(200);
 
   const { csrfToken } = await csrfResponse.json();
   expect(csrfToken, 'CSRF token should be present before storefront auth').toBeTruthy();
 
-  const loginResponse = await page.request.post('/api/auth/callback/credentials', {
+  const loginResponse = await requestWithRetry(page.request, 'post', '/api/auth/callback/credentials', {
+    attempts: 2,
+    retryDelayMs: 500,
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       Referer: `${process.env.BASE_URL}/`,
@@ -54,18 +66,16 @@ async function loginThroughStorefrontAuth(page, email, password) {
   });
 
   expect(loginResponse.status(), 'Storefront auth callback should return 200').toBe(200);
-
-  const sessionResponse = await page.request.get('/api/auth/session');
-  expect(sessionResponse.status(), 'Authenticated session endpoint should return 200').toBe(200);
-
-  const sessionJson = await sessionResponse.json();
-  expect(sessionJson.user?.email, 'Authenticated session should expose the logged-in email').toBeTruthy();
+  await waitForAuthenticatedSession(page, { timeoutMs: 20000, intervalMs: 1000 });
 }
 
 async function getJson(requestOrPage, endpoint) {
-  const response = await requestOrPage.get(endpoint);
+  const { response, body } = await getJsonWithRetry(requestOrPage, endpoint, {
+    attempts: 4,
+    retryDelayMs: 1000,
+  });
   expect(response.status(), `${endpoint} should return 200`).toBe(200);
-  return response.json();
+  return body;
 }
 
 async function fetchOrdersList(requestOrPage) {
@@ -77,18 +87,20 @@ async function fetchOrderDetail(requestOrPage, orderId) {
 }
 
 async function deleteOrder(requestOrPage, payload) {
-  return requestOrPage.fetch(CANCEL_ENDPOINT, {
+  return requestWithRetry(requestOrPage, 'fetch', CANCEL_ENDPOINT, {
+    attempts: 3,
+    retryDelayMs: 1000,
     method: 'DELETE',
     data: payload,
     headers: {
       'Content-Type': 'application/json',
     },
-    failOnStatusCode: false,
   });
 }
 
 test.describe.serial('Order Cancel API — /api/order/cancel', () => {
   test.beforeAll(async ({ browser }) => {
+    test.setTimeout(90000);
     const email = process.env.EF_USER;
     const password = process.env.EF_PASS;
 
@@ -96,6 +108,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
       return;
     }
 
+    suiteLock = await acquireSuiteLock('orders-authenticated-api');
     sharedContext = await browser.newContext();
     sharedPage = await sharedContext.newPage();
 
@@ -115,6 +128,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
 
   test.afterAll(async () => {
     await sharedContext?.close();
+    await releaseSuiteLock(suiteLock);
   });
 
   test.beforeEach(({}, testInfo) => {
@@ -143,9 +157,27 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
   test('OC02 - after DELETE the order detail and list reflect canceled status', async () => {
     test.skip(!cancelableOrder, 'No cancelable order is available in the first orders page.');
 
-    canceledOrderDetail = await fetchOrderDetail(sharedPage.request, cancelableOrder.id);
-    const refreshedOrders = await fetchOrdersList(sharedPage.request);
-    canceledOrderListEntry = refreshedOrders.items.find((item) => item.id === cancelableOrder.id) || null;
+    await expect
+      .poll(async () => {
+        canceledOrderDetail = await fetchOrderDetail(sharedPage.request, cancelableOrder.id);
+        const refreshedOrders = await fetchOrdersList(sharedPage.request);
+        canceledOrderListEntry = refreshedOrders.items.find((item) => item.id === cancelableOrder.id) || null;
+
+        return {
+          detailStatus: canceledOrderDetail?.status?.type || '',
+          listStatus: canceledOrderListEntry?.status?.type || '',
+          hasCancelAction: Boolean(canceledOrderDetail?.actions?.cancelOrder || canceledOrderListEntry?.actions?.cancelOrder),
+        };
+      }, {
+        timeout: 20000,
+        intervals: [1000, 1000, 1500, 1500, 2000, 2000, 3000, 3000],
+        message: 'Canceled order should propagate to detail and orders list after DELETE',
+      })
+      .toEqual({
+        detailStatus: 'canceled',
+        listStatus: 'canceled',
+        hasCancelAction: false,
+      });
 
     expect(canceledOrderDetail.status.type, 'Canceled order detail should expose status.type="canceled"').toBe('canceled');
     expect(

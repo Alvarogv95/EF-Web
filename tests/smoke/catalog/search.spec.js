@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { Search } = require('../../../pages/components/search');
 const { HomePage } = require('../../../pages/home.page');
 const { catalogPath } = require('../../../helpers/routes.helper');
+const { selectHomeLocation } = require('../../helpers/home-shipping-selector.helper');
 
 const searchTerm = 'rosas';
 
@@ -80,7 +81,7 @@ test.describe('Product Search', () => {
 
         await test.step('navigate to home and select delivery location', async () => {
             await home.goto();
-            await home.selectLocation('Nuevo León', 'Monterrey');
+            await selectHomeLocation(page, 'Nuevo León', 'Monterrey');
             console.log('   Location set: Nuevo León > Monterrey');
         });
 

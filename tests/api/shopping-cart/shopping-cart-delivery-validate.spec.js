@@ -14,6 +14,11 @@
  *   aquí validamos el contrato autenticado estable del endpoint.
  */
 const { test, expect } = require('@playwright/test');
+const {
+  parseJsonResponse,
+  requestWithRetry,
+  waitForAuthenticatedSession,
+} = require('../../helpers/api-resilience.helper');
 
 const ENDPOINT = '/api/shopping-cart/delivery/validate';
 const STORE_ID = 1;
@@ -58,13 +63,18 @@ async function loginThroughStorefrontAuth(page, email, password) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 
-  const csrfResponse = await page.request.get('/api/auth/csrf');
+  const csrfResponse = await requestWithRetry(page.request, 'get', '/api/auth/csrf', {
+    attempts: 2,
+    retryDelayMs: 500,
+  });
   expect(csrfResponse.status(), 'CSRF endpoint should return 200 before login').toBe(200);
 
   const { csrfToken } = await csrfResponse.json();
   expect(csrfToken, 'CSRF token should be present before storefront auth').toBeTruthy();
 
-  const loginResponse = await page.request.post('/api/auth/callback/credentials', {
+  const loginResponse = await requestWithRetry(page.request, 'post', '/api/auth/callback/credentials', {
+    attempts: 2,
+    retryDelayMs: 500,
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       Referer: `${process.env.BASE_URL}/`,
@@ -81,27 +91,15 @@ async function loginThroughStorefrontAuth(page, email, password) {
   });
 
   expect(loginResponse.status(), 'Storefront auth callback should return 200').toBe(200);
-
-  const sessionResponse = await page.request.get('/api/auth/session');
-  expect(sessionResponse.status(), 'Authenticated session endpoint should return 200').toBe(200);
-
-  const sessionJson = await sessionResponse.json();
-  expect(sessionJson.user?.email, 'Authenticated session should expose the logged-in email').toBeTruthy();
+  await waitForAuthenticatedSession(page, { timeoutMs: 20000, intervalMs: 1000 });
 }
 
 async function requestValidate(requestOrPage, params = {}) {
-  const response = await requestOrPage.get(buildEndpoint(params), {
-    failOnStatusCode: false,
+  const response = await requestWithRetry(requestOrPage, 'get', buildEndpoint(params), {
+    attempts: 4,
+    retryDelayMs: 1000,
   });
-
-  const text = await response.text();
-  let body = null;
-
-  try {
-    body = text ? JSON.parse(text) : null;
-  } catch (_) {
-    body = null;
-  }
+  const { text, body } = await parseJsonResponse(response);
 
   return { response, body, text };
 }

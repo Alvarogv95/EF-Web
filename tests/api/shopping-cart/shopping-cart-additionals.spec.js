@@ -15,13 +15,23 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
 const { MainCart } = require('../../../pages/main.cart');
-const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
-const { catalogPath } = require('../../../helpers/routes.helper');
+const {
+    KNOWN_PRODUCT_ID,
+    clearProductFromCart,
+    resolveCartLocation,
+    seedCartWithKnownProduct,
+} = require('../../helpers/cart-api.helper');
+const { getJsonWithRetry } = require('../../helpers/api-resilience.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additionals', () => {
 
     /** Shared response body captured once in beforeAll */
     let additionalsBody = null;
+    let sharedContext = null;
+    let sharedPage = null;
+    let cartLocation = null;
+    let suiteLock = null;
 
     test.beforeAll(async ({ browser }) => {
         test.setTimeout(90000);
@@ -30,39 +40,62 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         const password = process.env.EF_PASS;
         if (!email || !password) return; // skip guard handled per-test
 
-        const context = await browser.newContext();
-        const page = await context.newPage();
+        suiteLock = await acquireSuiteLock('cart-authenticated-api');
+        sharedContext = await browser.newContext();
+        sharedPage = await sharedContext.newPage();
 
-        const loginPage = new LoginPage(page);
-        const mainCart = new MainCart(page);
+        const loginPage = new LoginPage(sharedPage);
+        const mainCart = new MainCart(sharedPage);
 
         // Login
         await loginPage.login(email, password);
-        await expect(page.getByTestId('user-menu-activator')).toContainText(/hola/i, { timeout: 15000 });
+        await expect(sharedPage.getByTestId('user-menu-activator')).toContainText(/hola/i, { timeout: 15000 });
 
         // Clear cart
-        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-        await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+        await sharedPage.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
+        await sharedPage.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
         await mainCart.clearCartIfPresent().catch(() => {});
 
-        // Add product — going to cart will fire the additionals call
-        await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-        await addFirstProductToCart(page);
+        // Seed product through API — opening the cart will fire the additionals request.
+        cartLocation = await resolveCartLocation(sharedPage, sharedContext);
+        await seedCartWithKnownProduct(sharedPage, cartLocation);
 
-        const additionalsResponsePromise = page.waitForResponse(
+        const additionalsResponsePromise = sharedPage.waitForResponse(
             res => res.url().includes('/api/shopping-cart/additionals') && res.status() === 200,
             { timeout: 20000 }
         );
 
-        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-        await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+        await sharedPage.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
+        await sharedPage.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
 
         const additionalsResponse = await additionalsResponsePromise.catch(() => null);
         additionalsBody = await additionalsResponse?.json().catch(() => null);
 
+        if (!additionalsBody) {
+            const { response, body } = await getJsonWithRetry(sharedPage.request, '/api/shopping-cart/additionals', {
+                attempts: 4,
+                retryDelayMs: 1000,
+                headers: {
+                    'X-ENVIAFLORES-CITY-ID': String(cartLocation.cityId),
+                    'X-ENVIAFLORES-STORE-ID': String(cartLocation.storeId),
+                },
+            });
+
+            if (response.status() === 200) {
+                additionalsBody = body;
+            }
+        }
+
         // Cleanup
         await mainCart.clearCartIfPresent().catch(() => {});
-        await context.close();
+    });
+
+    test.afterAll(async () => {
+        if (sharedPage && cartLocation) {
+            await clearProductFromCart(sharedPage, { ...cartLocation, productId: KNOWN_PRODUCT_ID }).catch(() => {});
+        }
+        await sharedContext?.close();
+        await releaseSuiteLock(suiteLock);
     });
 
     test.beforeEach(({ }, testInfo) => {

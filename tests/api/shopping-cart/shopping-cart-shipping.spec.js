@@ -22,58 +22,30 @@
  */
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
+const {
+    KNOWN_PRODUCT_ID,
+    clearProductFromCart,
+    resolveCartLocation,
+    seedCartWithKnownProduct,
+} = require('../../helpers/cart-api.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 let sharedPage = null;
 let sharedContext = null;
 let storeId = 1;
 let cityId = 15696; // Monterrey fallback
-const KNOWN_PRODUCT_ID = 3; // "Clásico Amor con 12 Rosas Rojas" — stable test product
-
-function addProductPayload() {
-    return {
-        product: [{
-            id: KNOWN_PRODUCT_ID,
-            quantity: 1,
-            sold_by: 'main',
-            parent_product_id: null,
-            megamenu_category_id: 0,
-            megamenu_category_list_id: 0,
-            megamenu_subcategory_id: 0,
-            product_position: 1,
-            category_id: 1,
-            category_name: 'Más vendidos',
-        }],
-        shipping: { date: null, schedule: '', valid_until: '' },
-        storeId,
-        cityId,
-        fbp: '',
-    };
-}
-
-async function seedCartWithKnownProduct(page) {
-    await page.request.delete(`/api/shopping-cart/product/${KNOWN_PRODUCT_ID}`, {
-        data: { location: { storeId, cityId } },
-        failOnStatusCode: false,
-    }).catch(() => {});
-
-    const addResponse = await page.request.post('/api/shopping-cart/product', {
-        data: addProductPayload(),
-    });
-    expect(addResponse.status(), 'Adding the known product to cart should return 204').toBe(204);
-
-    const cartResponse = await page.request.get('/api/shopping-cart');
-    expect(cartResponse.status()).toBe(200);
-    const cart = await cartResponse.json();
-    expect(cart.products.count, 'Seeded cart should contain at least one product').toBeGreaterThan(0);
-}
+let suiteLock = null;
 
 test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shipping', () => {
 
     test.beforeAll(async ({ browser }) => {
+        test.setTimeout(90000);
+
         const email = process.env.EF_USER;
         const password = process.env.EF_PASS;
         if (!email || !password) return;
 
+        suiteLock = await acquireSuiteLock('cart-authenticated-api');
         sharedContext = await browser.newContext();
         sharedPage = await sharedContext.newPage();
 
@@ -84,31 +56,20 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
         await expect(sharedPage.getByTestId('user-menu-activator')).toContainText(/hola/i, { timeout: 15000 });
 
         // Navigate to city page to populate efldl cookie (storeId / cityId)
-        await sharedPage.goto('/florerias-nuevo-leon/monterrey', { waitUntil: 'domcontentloaded' });
-        await sharedPage.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-
-        const cookies = await sharedContext.cookies();
-        const efldl = cookies.find(c => c.name === 'efldl');
-        if (efldl) {
-            try {
-                const parsed = JSON.parse(decodeURIComponent(efldl.value));
-                storeId = parsed.store?.id ?? storeId;
-                cityId  = parsed.city?.id  ?? cityId;
-            } catch (_) {}
-        }
+        const cartLocation = await resolveCartLocation(sharedPage, sharedContext);
+        storeId = cartLocation.storeId;
+        cityId = cartLocation.cityId;
 
         // Seed the cart through the API to avoid catalog/overlay flakiness in setup.
-        await seedCartWithKnownProduct(sharedPage);
+        await seedCartWithKnownProduct(sharedPage, { storeId, cityId });
     });
 
     test.afterAll(async () => {
         if (sharedPage) {
-            await sharedPage.request.delete(`/api/shopping-cart/product/${KNOWN_PRODUCT_ID}`, {
-                data: { location: { storeId, cityId } },
-                failOnStatusCode: false,
-            }).catch(() => {});
+            await clearProductFromCart(sharedPage, { storeId, cityId, productId: KNOWN_PRODUCT_ID }).catch(() => {});
         }
         await sharedContext?.close();
+        await releaseSuiteLock(suiteLock);
     });
 
     test.beforeEach(({ }, testInfo) => {
