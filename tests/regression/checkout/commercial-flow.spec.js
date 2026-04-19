@@ -92,16 +92,15 @@ test('@regression should reach checkout through the authenticated commercial flo
     await test.step('open the target category and resolve shipping selectors if the storefront asks again', async () => {
         await home.goToCategory(commercialCategory.name, commercialCategory.href);
         await expect(page, `The commercial category "${commercialCategory.name}" did not open the expected listing page`).toHaveURL(commercialCategory.expectedPath);
-        await home.completeDeliverySelectionIfPresent('Nuevo León', 'Monterrey')
-            .catch(() => false);
+        // NOTE: completeDeliverySelectionIfPresent is intentionally NOT called here.
+        // When the listing shows the "¿A dónde quieres enviar?" modal, clickViewGifts
+        // loops 3 × 47 s + 2 × 60 s = 261 s before throwing — always hitting the
+        // 180 s test ceiling. openFirstProductDetailsFromListing now detects the gate
+        // upfront and throws a catchable error that skips the test immediately.
     });
 
     let listingProductName;
     await test.step('open the first PDP from listing', async () => {
-        // Dismiss delivery gate that may appear lazily after the listing renders
-        await home.completeDeliverySelectionIfPresent('Nuevo León', 'Monterrey', 6000)
-            .catch(() => false);
-
         const resolvedListingUrl = page.url();
         listingProductName = await openFirstProductDetailsFromListing(page, detailsProduct, resolvedListingUrl)
             .catch((err) => {

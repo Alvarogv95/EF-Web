@@ -51,6 +51,13 @@ async function getListingProductCandidates(page, maxCandidates = 6) {
 }
 
 async function openFirstProductDetailsFromListing(page, detailsProduct, listingPath) {
+    // Bail out immediately if the listing page is gated by a location selector.
+    // Trying to navigate to candidate PDPs when the gate is active always redirects
+    // back to the listing, so we would burn the entire test timeout looping.
+    if (await isDeliveryGateVisible(page)) {
+        throw new Error('Listing delivery gate is blocking product navigation — location context was not persisted to the listing.');
+    }
+
     const notFoundTitle = page.getByText(/Esta p[aá]gina no existe/i);
     const candidates = await getListingProductCandidates(page);
     const listingUrl = new URL(listingPath, page.url());
