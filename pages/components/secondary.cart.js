@@ -234,6 +234,7 @@ class SecondaryCart {
     if (deleteButtonVisible) {
       await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not enabled').toBeEnabled({ timeout: 15000 });
       await this.cartDeleteIcon.click();
+      await this.container.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
       return;
     }
 

@@ -95,15 +95,98 @@ class HomePage {
   }
 
   async getActiveStateInput() {
+    const visibleStateInputs = this.page.locator(`input[test-id="${t.delivery.state}"]:visible`);
+    const visibleStateCount = await visibleStateInputs.count().catch(() => 0);
+    if (visibleStateCount > 0) {
+      return visibleStateInputs.nth(visibleStateCount - 1);
+    }
     return this.getActiveDeliveryLocator(this.stateInput);
   }
 
   async getActiveCityInput() {
+    const visibleCityInputs = this.page.locator(`input[test-id="${t.delivery.city}"]:visible`);
+    const visibleCityCount = await visibleCityInputs.count().catch(() => 0);
+    if (visibleCityCount > 0) {
+      return visibleCityInputs.nth(visibleCityCount - 1);
+    }
     return this.getActiveDeliveryLocator(this.cityInput);
   }
 
   async getActiveDeliveryDateButton() {
+    const visibleDeliveryDateButton = this.page.locator(`[test-id="${t.delivery.deliveryBlockActivator}"]:visible`).first();
+    if (await visibleDeliveryDateButton.isVisible().catch(() => false)) {
+      return visibleDeliveryDateButton;
+    }
     return this.getActiveDeliveryLocator(this.deliveryDate);
+  }
+
+  async getVisibleHomeInputByTestId(testId) {
+    const visibleInputs = this.page.locator(`input[test-id="${testId}"]:visible`);
+    const visibleCount = await visibleInputs.count().catch(() => 0);
+
+    if (visibleCount > 0) {
+      return visibleInputs.nth(visibleCount - 1);
+    }
+
+    const allInputs = this.page.locator(`input[test-id="${testId}"]`);
+    const totalCount = await allInputs.count().catch(() => 0);
+    if (totalCount > 0) {
+      return allInputs.nth(totalCount - 1);
+    }
+
+    return allInputs.first();
+  }
+
+  async waitForStorefrontSettled(timeout = 4000) {
+    await this.page.waitForLoadState('domcontentloaded', { timeout: Math.min(timeout, 2000) }).catch(() => {});
+    await this.page.waitForLoadState('networkidle', { timeout }).catch(() => {});
+  }
+
+  getVisibleOverlay() {
+    return this.page.locator('.v-overlay__content:visible').last();
+  }
+
+  async openComboboxOptions(inputLocator, comboboxContainer) {
+    const focusAttempts = [
+      async () => {
+        await inputLocator.scrollIntoViewIfNeeded().catch(() => {});
+        await inputLocator.click({ force: true, timeout: 1200 }).catch(() => {});
+      },
+      async () => {
+        await inputLocator.evaluate((element) => {
+          element.focus();
+          element.click();
+        }).catch(() => {});
+      },
+      async () => {
+        await comboboxContainer.click({ force: true, timeout: 1200 }).catch(() => {});
+      },
+      async () => {
+        const appendIcon = comboboxContainer
+          .locator('.v-field__append-inner, .v-input__append, .v-icon, [class*="append"]')
+          .last();
+
+        if (await appendIcon.isVisible().catch(() => false)) {
+          await appendIcon.click({ force: true, timeout: 1200 }).catch(() => {});
+        }
+      },
+      async () => {
+        await this.page.keyboard.press('ArrowDown').catch(() => {});
+      },
+    ];
+
+    for (const focusAttempt of focusAttempts) {
+      await focusAttempt();
+
+      const expanded = String(await inputLocator.getAttribute('aria-expanded').catch(() => 'false')).toLowerCase() === 'true';
+      if (expanded) {
+        break;
+      }
+
+      await this.page.waitForTimeout(150).catch(() => {});
+    }
+
+    return this.getVisibleOverlay();
   }
 
   async getActiveStateCombobox() {
@@ -120,7 +203,7 @@ class HomePage {
     const exactOptionMatcher = new RegExp(`^${escapeRegExp(optionText)}$`, 'i');
 
     return this.page
-      .locator('.v-overlay__content:visible [role="option"], .v-overlay__content:visible .v-list-item')
+      .locator('.v-overlay__content:visible .v-list-item-title, .v-overlay__content:visible [role="option"], .v-overlay__content:visible .v-list-item')
       .filter({ hasText: exactOptionMatcher })
       .first();
   }
@@ -132,6 +215,22 @@ class HomePage {
   }
 
   async fillComboboxValue(comboboxOrInput, valueToType) {
+    const isDirectInput = await comboboxOrInput
+      .evaluate((element) => element.tagName === 'INPUT')
+      .catch(() => false);
+
+    if (isDirectInput) {
+      await comboboxOrInput.fill(valueToType, { timeout: 5000 }).catch(async () => {
+        await comboboxOrInput.click({ force: true, timeout: 3000 }).catch(() => {});
+        await comboboxOrInput.press('Control+A').catch(async () => {
+          await comboboxOrInput.press('Meta+A').catch(() => {});
+        });
+        await comboboxOrInput.press('Backspace').catch(() => {});
+        await comboboxOrInput.type(valueToType, { delay: 40 }).catch(() => {});
+      });
+      return;
+    }
+
     const editableInput = comboboxOrInput.locator('input').last();
     const inputVisible = await editableInput.isVisible().catch(() => false);
 
@@ -219,6 +318,17 @@ class HomePage {
     return '';
   }
 
+  async getSelectedComboboxValue(inputLocator) {
+    const directInputValue = await inputLocator.inputValue().catch(() => '');
+    const normalizedDirectValue = String(directInputValue || '').trim();
+
+    if (normalizedDirectValue && !isPlaceholderLikeValue(normalizedDirectValue)) {
+      return normalizedDirectValue;
+    }
+
+    return this.getComboboxSelectedText(inputLocator);
+  }
+
   async ensureLocationSelectionPersisted(state, city) {
     const expectedState = normalizeLocatorText(state);
     const expectedCity = normalizeLocatorText(city);
@@ -226,8 +336,8 @@ class HomePage {
     for (let attempt = 0; attempt < 2; attempt++) {
       const activeStateInput = await this.getActiveStateInput();
       const activeCityInput = await this.getActiveCityInput();
-      const currentState = normalizeLocatorText(await this.getComboboxSelectedText(activeStateInput));
-      const currentCity = normalizeLocatorText(await this.getComboboxSelectedText(activeCityInput));
+      const currentState = normalizeLocatorText(await this.getSelectedComboboxValue(activeStateInput));
+      const currentCity = normalizeLocatorText(await this.getSelectedComboboxValue(activeCityInput));
       const stateOk = currentState.includes(expectedState);
       const cityOk = currentCity.includes(expectedCity);
 
@@ -245,19 +355,19 @@ class HomePage {
 
       await this.page.keyboard.press('Escape').catch(() => {});
       await this.page.waitForTimeout(500);
-      await this.page.waitForLoadState('networkidle').catch(() => {});
+      await this.waitForStorefrontSettled(3000);
     }
 
-    const finalState = normalizeLocatorText(await this.getComboboxSelectedText(await this.getActiveStateInput()));
-    const finalCity = normalizeLocatorText(await this.getComboboxSelectedText(await this.getActiveCityInput()));
+    const finalState = normalizeLocatorText(await this.getSelectedComboboxValue(await this.getActiveStateInput()));
+    const finalCity = normalizeLocatorText(await this.getSelectedComboboxValue(await this.getActiveCityInput()));
 
     expect(finalState, 'The selected state did not persist in the home delivery selector.').toContain(expectedState);
     expect(finalCity, 'The selected city did not persist in the home delivery selector.').toContain(expectedCity);
   }
 
   async hasInteractableDeliverySelector() {
-    const activeStateCombobox = await this.getActiveStateCombobox();
-    return activeStateCombobox.isVisible().catch(() => false);
+    const activeStateInput = await this.getActiveStateInput();
+    return this.isComboboxInteractable(activeStateInput);
   }
 
   async ensureHomeDeliverySelectorReady() {
@@ -284,7 +394,7 @@ class HomePage {
 
   async goto() {
     await this.page.goto('/', { waitUntil: 'domcontentloaded' });
-    await this.page.waitForLoadState('networkidle').catch(() => {});
+    await this.waitForStorefrontSettled(4000);
     await this.ensureHomeDeliverySelectorReady();
   }
 
@@ -305,48 +415,34 @@ class HomePage {
     const expectedState = normalizeLocatorText(nombreEstado);
 
     for (let attempt = 0; attempt < 3; attempt++) {
-      const stateInput = await this.getActiveStateInput();
-      const stateCombobox = await this.getActiveStateCombobox();
+      const stateInput = await this.getVisibleHomeInputByTestId(t.delivery.state);
+      await expect(stateInput, 'The "Estado" combobox is not visible in home.').toBeVisible({ timeout: 15000 });
+      await this.waitForComboboxInteractable(stateInput, 'Estado', 15000);
 
-      await stateCombobox.click({ force: true, timeout: 5000 }).catch(async () => {
-        await stateCombobox.click({ timeout: 5000 }).catch(() => {});
-      });
-
-      await this.fillComboboxValue(stateInput, nombreEstado);
-
-      const option = this.getExactDropdownOption(nombreEstado);
-      const optionVisible = await option.isVisible({ timeout: 3000 }).catch(() => false);
-
-      if (optionVisible) {
-        await option.click({ force: true, timeout: 5000 }).catch(() => {});
-      } else {
-        await this.page.keyboard.press('ArrowDown').catch(() => {});
-        await this.page.keyboard.press('Enter').catch(() => {});
+      const selectedBeforeAttempt = normalizeLocatorText(await this.getSelectedComboboxValue(stateInput));
+      if (selectedBeforeAttempt.includes(expectedState)) {
+        return;
       }
 
+      await stateInput.scrollIntoViewIfNeeded().catch(() => {});
+      await stateInput.click({ force: true, timeout: 3000 }).catch(() => {});
+      await this.fillComboboxValue(stateInput, nombreEstado);
+      await this.page.waitForTimeout(500).catch(() => {});
+      await this.page.keyboard.press('ArrowDown').catch(() => {});
+      await this.page.keyboard.press('Enter').catch(() => {});
+
+      await this.page.waitForTimeout(500).catch(() => {});
       await this.page.keyboard.press('Escape').catch(() => {});
       await this.page.keyboard.press('Tab').catch(() => {});
-      await this.page.waitForTimeout(1500);
+      await this.waitForStorefrontSettled(3000);
 
-      const selectedState = normalizeLocatorText(await this.getComboboxSelectedText(stateInput));
+      const selectedState = normalizeLocatorText(await this.getSelectedComboboxValue(stateInput));
       if (selectedState.includes(expectedState)) {
         return;
       }
 
-      if (await option.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await option.click({ force: true, timeout: 5000 }).catch(() => {});
-        await this.page.waitForTimeout(1000);
-      }
-
-      const selectedAfterFallback = normalizeLocatorText(await this.getComboboxSelectedText(stateInput));
-      if (selectedAfterFallback.includes(expectedState)) {
-        return;
-      }
-
       if (attempt < 2) {
-        await this.page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
-        await this.page.waitForLoadState('networkidle').catch(() => {});
-        await this.ensureHomeDeliverySelectorReady();
+        await this.page.waitForTimeout(600).catch(() => {});
       }
     }
 
@@ -357,44 +453,40 @@ class HomePage {
     const expectedCity = normalizeLocatorText(nombreCiudad);
 
     for (let attempt = 0; attempt < 3; attempt++) {
-      const cityInput = await this.getActiveCityInput();
-      const cityCombobox = await this.getActiveCityCombobox();
+      const cityInput = await this.getVisibleHomeInputByTestId(t.delivery.city);
+      await expect(cityInput, 'The "Ciudad" combobox is not visible in home.').toBeVisible({ timeout: 15000 });
 
       await this.waitForComboboxInteractable(cityInput, 'Ciudad', 15000);
 
-      await cityCombobox.click({ force: true, timeout: 5000 }).catch(async () => {
-        await cityCombobox.click({ timeout: 5000 }).catch(() => {});
-      });
-
-      await this.fillComboboxValue(cityInput, nombreCiudad);
-
-      const option = this.getExactDropdownOption(nombreCiudad);
-      const optionVisible = await option.isVisible({ timeout: 3000 }).catch(() => false);
-
-      if (optionVisible) {
-        await option.click({ force: true, timeout: 5000 }).catch(() => {});
-      } else {
-        await this.page.keyboard.press('ArrowDown').catch(() => {});
-        await this.page.keyboard.press('Enter').catch(() => {});
+      const selectedBeforeAttempt = normalizeLocatorText(await this.getSelectedComboboxValue(cityInput));
+      if (selectedBeforeAttempt.includes(expectedCity)) {
+        return;
       }
 
+      await cityInput.scrollIntoViewIfNeeded().catch(() => {});
+      await cityInput.click({ force: true, timeout: 3000 }).catch(() => {});
+      await this.fillComboboxValue(cityInput, nombreCiudad);
+      await this.page.waitForTimeout(500);
+      await this.page.keyboard.press('ArrowDown').catch(() => {});
+      await this.page.keyboard.press('Enter').catch(() => {});
+
+      await this.page.waitForTimeout(500);
       await this.page.keyboard.press('Escape').catch(() => {});
       await this.page.keyboard.press('Tab').catch(() => {});
-      await this.page.waitForTimeout(1500);
+      await this.waitForStorefrontSettled(3000);
 
-      const selectedCity = normalizeLocatorText(await this.getComboboxSelectedText(cityInput));
+      const selectedCity = normalizeLocatorText(await this.getSelectedComboboxValue(cityInput));
       if (selectedCity.includes(expectedCity)) {
         return;
       }
 
-      if (await option.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await option.click({ force: true, timeout: 5000 }).catch(() => {});
-        await this.page.waitForTimeout(1000);
-      }
-
-      const selectedAfterFallback = normalizeLocatorText(await this.getComboboxSelectedText(cityInput));
+      const selectedAfterFallback = normalizeLocatorText(await this.getSelectedComboboxValue(cityInput));
       if (selectedAfterFallback.includes(expectedCity)) {
         return;
+      }
+
+      if (attempt < 2) {
+        await this.page.waitForTimeout(600);
       }
     }
 
@@ -411,7 +503,7 @@ class HomePage {
     await this.selectEstado(state);
     await this.selectCiudad(city);
     await this.ensureLocationSelectionPersisted(state, city);
-    await this.page.waitForLoadState('networkidle').catch(() => {});
+    await this.waitForStorefrontSettled(3000);
   }
 
   async completeDeliverySelection(state, city) {

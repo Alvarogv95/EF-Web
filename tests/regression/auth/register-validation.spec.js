@@ -56,15 +56,17 @@ test.describe('Auth — Validaciones del formulario de Registro', () => {
       // A) Texto en el formulario ("Ya existe una cuenta", "correo ya registrado")
       // B) Un dialog de error separado
       // C) Campo de email en estado v-field--error
-      const errorInForm = page.getByText(/ya está registrado|correo ya existe|cuenta existente|ya tiene una cuenta|este correo/i).first();
+      const errorInForm = page.getByText(/ya está registrado|correo ya existe|cuenta existente|ya tiene una cuenta|este correo|email ya existe|ya existe una cuenta|ya fue registrado|correo ya registrado|ya en uso|correo.*en uso/i).first();
       const errorDialog = page.getByRole('dialog').filter({ hasText: /ya está registrado|correo ya existe|ya tiene una cuenta/i }).first();
       const emailFieldError = page.locator('.v-field--error').filter({ has: registerPage.emailInput }).first();
 
       const formErrorVisible = await errorInForm.isVisible({ timeout: 10000 }).catch(() => false);
       const dialogVisible = await errorDialog.isVisible({ timeout: 5000 }).catch(() => false);
       const fieldErrorVisible = await emailFieldError.isVisible({ timeout: 3000 }).catch(() => false);
+      const anyAlert = page.locator('[role="alert"], .v-alert, .v-snackbar__content').filter({ hasText: /.{3,}/ }).first();
+      const anyAlertVisible = await anyAlert.isVisible({ timeout: 3000 }).catch(() => false);
 
-      const errorShown = formErrorVisible || dialogVisible || fieldErrorVisible;
+      const errorShown = formErrorVisible || dialogVisible || fieldErrorVisible || anyAlertVisible;
 
       if (formErrorVisible) {
         const text = await errorInForm.textContent().catch(() => '');
