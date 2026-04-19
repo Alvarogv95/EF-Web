@@ -27,6 +27,10 @@ async function navigateToUrlSafely(page, targetUrl) {
     }
 }
 
+async function isDeliveryGateVisible(page) {
+    return page.getByText(/¿A dónde quieres enviar\?/i).first().isVisible().catch(() => false);
+}
+
 async function getListingProductCandidates(page, maxCandidates = 6) {
     const productNameLocator = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular');
 
@@ -76,6 +80,14 @@ async function openFirstProductDetailsFromListing(page, detailsProduct, listingP
             const listingPathname = listingUrl.pathname;
 
             const stillInListing = currentPath === listingPathname && !isLikelyPdpUrl(currentUrl);
+
+            // If the navigation redirected back to the listing and the delivery gate is
+            // blocking the page, bail out immediately rather than looping through all
+            // candidates — each would hit the same wall and burn the test timeout.
+            if (stillInListing && await isDeliveryGateVisible(page)) {
+                throw new Error('Listing delivery gate is blocking product navigation — location context was not persisted to the listing.');
+            }
+
             if (!navigationCompleted && stillInListing) {
                 continue;
             }
