@@ -234,11 +234,18 @@ class SecondaryCart {
     if (deleteButtonVisible) {
       await expect(this.cartDeleteIcon, 'The delete icon in the secondary cart is not enabled').toBeEnabled({ timeout: 15000 });
       await this.cartDeleteIcon.click();
-      await this.container.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
-      return;
-    }
 
-    console.log('⚠️ Secondary cart did not expose a delete control in this run. Falling back to main cart cleanup.');
+      const deleteConfirmed = await this.container
+        .waitFor({ state: 'hidden', timeout: 8000 })
+        .then(() => true)
+        .catch(() => false);
+
+      if (deleteConfirmed) return;
+
+      console.log('⚠️ Secondary cart overlay did not close after delete. Falling back to main cart cleanup.');
+    } else {
+      console.log('⚠️ Secondary cart did not expose a delete control in this run. Falling back to main cart cleanup.');
+    }
 
     await this.goToCart();
     const { MainCart } = require('../main.cart');

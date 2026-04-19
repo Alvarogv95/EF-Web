@@ -218,22 +218,22 @@ async function advanceToDedicationWithoutReselectingSchedule(
     if (allowScheduleRecovery) {
       scheduleRecovered = await selectAnyScheduleOption(page);
       if (scheduleRecovered) {
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(500).catch(() => {});
       }
     }
 
     const canContinue = await isVisibleNextButtonEnabled(page);
     if (!canContinue) {
       if (scheduleRecovered) {
-        await page.waitForTimeout(700);
+        await page.waitForTimeout(700).catch(() => {});
         continue;
       }
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(900).catch(() => {});
       continue;
     }
 
     await clickVisibleNextButton(page);
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(1000).catch(() => {});
   }
 
   return await isDedicationStepActive(checkout);
@@ -281,22 +281,22 @@ async function advanceToPaymentWithoutReselectingSchedule(
     if (allowScheduleRecovery) {
       scheduleRecovered = await selectAnyScheduleOption(page);
       if (scheduleRecovered) {
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(500).catch(() => {});
       }
     }
 
     const canContinue = await isVisibleNextButtonEnabled(page);
     if (!canContinue) {
       if (scheduleRecovered) {
-        await page.waitForTimeout(700);
+        await page.waitForTimeout(700).catch(() => {});
         continue;
       }
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(900).catch(() => {});
       continue;
     }
 
     await clickVisibleNextButton(page);
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(1000).catch(() => {});
   }
 
   return await isPaymentStepActive(checkout);
