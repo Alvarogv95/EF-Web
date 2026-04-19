@@ -31,7 +31,7 @@ const AUTH_FILE = path.join(__dirname, '../../playwright/.auth/google.json');
 test('setup: capturar sesión OAuth de Google', async ({ page }) => {
   test.setTimeout(180000); // 3 minutos para completar el OAuth manualmente
 
-  test.skip(!!process.env.CI, 'Los setups de OAuth son interactivos y no corren en CI.');
+  test.skip(!process.env.OAUTH_SETUP, 'Los setups de OAuth son interactivos — usa npm run auth:setup:google');
 
   const loginPage = new LoginPage(page);
   const socialPage = new SocialLoginPage(page);

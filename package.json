@@ -14,9 +14,9 @@
     "test:regression:catalog": "playwright test tests/regression/catalog --project=chromium",
     "test:regression:location": "playwright test tests/regression/location --project=chromium",
     "test:regression:social": "playwright test tests/regression/auth/social-login-session.spec.js --project=chromium",
-    "auth:setup:google": "playwright test --project=setup:google",
-    "auth:setup:facebook": "playwright test --project=setup:facebook",
-    "auth:setup:apple": "playwright test --project=setup:apple",
+    "auth:setup:google": "OAUTH_SETUP=true playwright test --project=setup:google",
+    "auth:setup:facebook": "OAUTH_SETUP=true playwright test --project=setup:facebook",
+    "auth:setup:apple": "OAUTH_SETUP=true playwright test --project=setup:apple",
     "report": "playwright show-report"
   },
   "repository": {
