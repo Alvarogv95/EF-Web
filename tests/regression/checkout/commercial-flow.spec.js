@@ -98,6 +98,10 @@ test('@regression should reach checkout through the authenticated commercial flo
 
     let listingProductName;
     await test.step('open the first PDP from listing', async () => {
+        // Dismiss delivery gate that may appear lazily after the listing renders
+        await home.completeDeliverySelectionIfPresent('Nuevo León', 'Monterrey', 6000)
+            .catch(() => false);
+
         const resolvedListingUrl = page.url();
         listingProductName = await openFirstProductDetailsFromListing(page, detailsProduct, resolvedListingUrl)
             .catch((err) => {
