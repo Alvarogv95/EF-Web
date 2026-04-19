@@ -573,7 +573,7 @@ test('@regression checkout should persist key data after refresh', async ({ page
         if (canContinueToSchedule) {
           await clickVisibleNextButton(page);
         }
-        await page.waitForTimeout(1200);
+        await page.waitForTimeout(1200).catch(() => {});
         continue;
       }
 

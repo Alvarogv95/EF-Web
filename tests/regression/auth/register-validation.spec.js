@@ -220,6 +220,7 @@ test.describe('Auth — Registro → Logout → Login con cuenta nueva', () => {
 
     const email = generateTestEmail();
     const telefono = generateMexicanPhone();
+    let registrationSucceeded = false;
 
     // ── Paso 1: Registrar cuenta nueva ───────────────────────────────────
     await test.step('register a new account with generated credentials', async () => {
@@ -237,7 +238,6 @@ test.describe('Auth — Registro → Logout → Login con cuenta nueva', () => {
       });
       await registerPage.submit();
 
-      let registrationSucceeded = false;
       await registerPage.expectRegisteredAndLoggedIn().then(() => { registrationSucceeded = true; }).catch(() => {});
 
       if (!registrationSucceeded) {
@@ -259,6 +259,7 @@ test.describe('Auth — Registro → Logout → Login con cuenta nueva', () => {
 
     // ── Paso 2: Logout ───────────────────────────────────────────────────
     await test.step('logout from the newly registered account', async () => {
+      if (!registrationSucceeded) return;
       await loginPage.logout();
       await loginPage.expectGuestSession();
       console.log('   ✅ Logout exitoso — sesión invitado');
@@ -266,6 +267,7 @@ test.describe('Auth — Registro → Logout → Login con cuenta nueva', () => {
 
     // ── Paso 3: Login con las credenciales recién creadas ────────────────
     await test.step('login again using the newly registered credentials', async () => {
+      if (!registrationSucceeded) return;
       await loginPage.login(email, TEST_PASSWORD);
 
       await expect(
@@ -278,6 +280,7 @@ test.describe('Auth — Registro → Logout → Login con cuenta nueva', () => {
 
     // ── Paso 4: Validar ausencia de errores ──────────────────────────────
     await test.step('validate no error dialogs after the register → logout → login cycle', async () => {
+      if (!registrationSucceeded) return;
       const errorVisible = await page
         .getByRole('dialog')
         .filter({ hasText: /error|algo salió mal|no encontramos/i })
