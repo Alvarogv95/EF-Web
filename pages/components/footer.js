@@ -1,15 +1,24 @@
 const { expect } = require('@playwright/test');
 
-// Links de información/ayuda del footer (apuntan a enviaflores.com)
+// Links de navegación del footer — alineados con GET /api/cms/footer → sections[].items
+// (Ayuda e información → Acerca de nosotros → Mi pedido). Actualizar si cambia el CMS.
 const FOOTER_INFO_LINKS = [
+    // Ayuda e información
     { text: 'Pedidos corporativos', href: 'https://enviaflores.com/servicios-y-eventos' },
     { text: 'Cobertura', href: 'https://enviaflores.com/cobertura' },
     { text: '¿Cómo comprar?', href: 'https://enviaflores.com/faq/16#12' },
     { text: 'Política de envío', href: 'https://www.enviaflores.com/faq/17#76' },
+    { text: 'Agendar recordatorio', href: 'https://www.enviaflores.com/faq/19#35' },
+    { text: 'Cupones de descuento', href: 'https://www.enviaflores.com/faq/25' },
+    { text: 'Métodos de pago', href: 'https://enviaflores.com/faq/4#2' },
+    { text: '¿Cómo afiliar tu florería?', href: 'https://enviaflores.com/faq/18#28' },
     { text: 'Términos y condiciones', href: 'https://www.enviaflores.com/faq/18#30' },
+    // Acerca de nosotros
     { text: 'Blog', href: 'https://www.enviaflores.com/blog' },
     { text: '¿Quiénes somos?', href: 'https://www.enviaflores.com/faq/18#26' },
     { text: 'Garantía Enviaflores', href: 'https://www.enviaflores.com/faq/17#20' },
+    { text: 'Comentarios y sugerencias', href: 'https://www.enviaflores.com/faq/22#57' },
+    // Mi pedido
     { text: 'Estatus de mi pedido', href: 'https://www.enviaflores.com/faq/10#9' },
     { text: 'Facturación', href: 'https://www.enviaflores.com/faq/4#81' },
 ];
@@ -31,7 +40,9 @@ class Footer {
         this.container = page.locator('.app__footer');
 
         // Sección de links de información (desktop y mobile se duplican — usar first())
-        this.infoLinks = this.container.locator('a').filter({ hasText: /Pedidos corporativos|Cobertura|Cómo comprar|Política de envío|Términos|Blog|Quiénes somos|Garantía|Estatus|Facturación/i });
+        this.infoLinks = this.container.locator('a').filter({
+            hasText: /Pedidos corporativos|Cobertura|Cómo comprar|Política de envío|Agendar recordatorio|Cupones de descuento|Métodos de pago|afiliar tu florería|Términos|Blog|Quiénes somos|Garantía|Comentarios y sugerencias|Estatus|Facturación/i,
+        });
 
         // Link de políticas de privacidad (ruta interna)
         this.privacyLink = this.container.locator('a[href*="/faq/18#29"]').first();

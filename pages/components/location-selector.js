@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../../helpers/storefront.testids');
 
 // Ciudades de prueba para city change mid-session
 const LOCATION_MONTERREY = { state: 'Nuevo León', city: 'Monterrey', slug: 'florerias-nuevo-leon/monterrey' };
@@ -10,13 +11,13 @@ class LocationSelector {
 
         // Candidatos para el botón de cambio de ciudad en el catálogo.
         // En QA el control principal suele vivir en ".delivery-container" y no siempre expone test-id.
-        this.headerLocationButtonCandidates = [
+               this.headerLocationButtonCandidates = [
             page.getByTestId('btn-city-selector').first(),
             page.getByTestId('btn-location').first(),
             page.getByTestId('btn-change-city').first(),
             page
                 .locator('.delivery-container button:visible')
-                .filter({ hasNot: page.getByTestId('btn-activator-delivery-block-select') })
+                .filter({ hasNot: page.getByTestId(t.delivery.deliveryBlockActivator) })
                 .first(),
             page
                 .locator('header')
@@ -26,10 +27,12 @@ class LocationSelector {
 
         // Diálogo "¿A dónde quieres enviar?" que aparece al hacer clic en el selector de ciudad
         this.dialog = page.locator('.v-dialog:visible');
-        this.dialogStateInput = this.dialog.getByTestId('input-state');
-        this.dialogCityInput = this.dialog.getByTestId('input-city');
+        this.dialogStateInput = this.dialog.getByTestId(t.delivery.state);
+        this.dialogCityInput = this.dialog.getByTestId(t.delivery.city);
         // En catalogo el CTA suele ser "Ver regalos", pero en carrito aparece como "Confirmar".
-        this.dialogConfirmButton = this.dialog.getByRole('button', { name: /ver regalos|confirmar/i }).first();
+        this.dialogConfirmButton = this.dialog
+            .getByTestId(t.delivery.searchItemsHome)
+            .or(this.dialog.getByRole('button', { name: /ver regalos|confirmar/i }).first());
 
         // Indicador de ciudad actual en la página (para validar qué ciudad está activa)
         this.currentCityIndicator = page

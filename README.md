@@ -30,6 +30,26 @@ Variables principales:
 - `npm run test:shipping`: corre el smoke del selector de envío.
 - `npm run report`: abre el reporte HTML de Playwright.
 
+## Estructura de specs
+
+Los specs se organizan por `suite/flujo` para mantener mejor trazabilidad funcional.
+
+Ejemplos:
+
+- `tests/smoke/auth`
+- `tests/smoke/catalog`
+- `tests/smoke/shopping-cart`
+- `tests/smoke/checkout`
+- `tests/regression/checkout`
+- `tests/regression/purchase`
+- `tests/api/shopping-cart`
+- `tests/api/catalog`
+
+La convención recomendada para nuevos specs es:
+
+- primero la suite: `api`, `smoke`, `regression`, `utilities`
+- después el flujo o dominio funcional: `auth`, `catalog`, `shopping-cart`, `checkout`, `purchase`, `location`, `site`, etc.
+
 ## Alcance inicial recomendado
 
 - Selector de envío

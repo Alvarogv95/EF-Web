@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../helpers/storefront.testids');
 
 // Reusable for product details flows.
 
@@ -10,9 +11,9 @@ class DetailsProducto {
         this.mainImage = page.locator('.base-image, .v-window-item--active img').first();
         this.shareButton = page.getByRole('button', { name: /compartir/i });
         this.descriptionButton = page.getByRole('button', { name: /ver descripci[oó]n/i });
-        this.deliveryAddress = page.getByTestId('delivery-address-select');
-        this.deliveryDate = page.getByTestId('btn-activator-delivery-block-select');
-        this.addToCartButton = page.getByTestId('add-to-cart-button');
+        this.deliveryAddress = page.getByTestId(t.delivery.addressSelect);
+        this.deliveryDate = page.getByTestId(t.delivery.deliveryBlockActivator);
+        this.addToCartButton = page.getByTestId(t.product.addToCartButton);
         this.shippingGateButton = page.getByRole('button', { name: /¿A d[oó]nde quieres enviar\?/i }).first();
         this.sendToTitle = page.getByText(/^Enviar a:$/);
         this.deliveryInformation = page.getByText(/Podr[aá]s elegir el horario de entrega al pagar/i);
@@ -119,6 +120,10 @@ class DetailsProducto {
 
     async getProductName() {
         return (await this.productTitle.textContent())?.trim();
+    }
+
+    async getProductPrice() {
+        return (await this.priceInteger.textContent())?.trim();
     }
 }
 

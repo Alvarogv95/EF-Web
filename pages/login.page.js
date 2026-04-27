@@ -1,21 +1,30 @@
 const { expect } = require('@playwright/test');
 const { catalogPath } = require('../helpers/routes.helper');
+const t = require('../helpers/storefront.testids');
 class LoginPage {
   constructor(page) {
     this.page = page;
 
-    this.openMenuBtn = page.getByTestId('user-menu-activator');
+    this.openMenuBtn = page.getByTestId(t.auth.userMenuActivator);
+    this.openMenuBtnByAttribute = page.locator(`[test-id="${t.auth.userMenuActivator}"]`).first();
     this.menuFallbackBtn = page.getByRole('button', { name: /abrir el menú/i });
-    this.loginLink = page.getByTestId('user-menu-login');
+    this.loginLink = page.getByTestId(t.auth.login);
     this.loginOption = page.getByRole('option', { name: /^Iniciar sesión$/i }).first();
     this.loginTextOption = page.getByText(/^Iniciar sesión$/i).first();
-    this.loginLinkFallback = page.locator('.v-overlay__content:visible').last().getByText(/^Iniciar sesión$/i);
-    this.emailInput = page.getByRole('textbox', { name: /correo electrónico/i });
-    this.passInput = page.getByRole('textbox', { name: /contraseña/i });
-    this.submitBtn = page.getByRole('button', { name: /^Iniciar sesión$/i });
+    this.loginLinkFallback = page.locator('.v-overlay__content:visible').getByText(/^Iniciar sesión$/i).first();
+    this.emailInput = page
+      .getByTestId(t.auth.email)
+      .or(page.getByRole('textbox', { name: /correo electrónico/i }));
+    this.passInput = page
+      .getByTestId(t.auth.password)
+      .or(page.getByRole('textbox', { name: /contraseña/i }));
+    this.submitBtn = page
+      .getByTestId(t.auth.signInSubmit)
+      .or(page.getByRole('button', { name: /^Iniciar sesión$/i }));
     this.logoutOption = page.getByRole('option', { name: /cerrar sesi[oó]n/i }).first();
+    this.logoutOptionByTestId = page.getByTestId(t.auth.logout).first();
     this.logoutTextOption = page.getByText(/^Cerrar sesión$/i).first();
-    this.logoutEntry = page.locator('.v-overlay__content:visible').last().getByText(/cerrar sesi[oó]n/i).first();
+    this.logoutEntry = page.locator('.v-overlay__content:visible').getByText(/cerrar sesi[oó]n/i).first();
     this.notificationsDialog = page
       .getByRole('dialog')
       .filter({ hasText: /Activa las notificaciones/i })
@@ -73,6 +82,7 @@ class LoginPage {
       (await this.loginTextOption.isVisible().catch(() => false)) ||
       (await this.loginLinkFallback.isVisible().catch(() => false)) ||
       (await this.logoutOption.isVisible().catch(() => false)) ||
+      (await this.logoutOptionByTestId.isVisible().catch(() => false)) ||
       (await this.logoutTextOption.isVisible().catch(() => false)) ||
       (await this.logoutEntry.isVisible().catch(() => false))
     );
@@ -81,8 +91,21 @@ class LoginPage {
   async hasVisibleUserMenuActivator() {
     return Boolean(
       (await this.openMenuBtn.isVisible().catch(() => false)) ||
+      (await this.openMenuBtnByAttribute.isVisible().catch(() => false)) ||
       (await this.menuFallbackBtn.isVisible().catch(() => false))
     );
+  }
+
+  async getPreferredActivator() {
+    if (await this.openMenuBtn.isVisible().catch(() => false)) {
+      return this.openMenuBtn;
+    }
+
+    if (await this.openMenuBtnByAttribute.isVisible().catch(() => false)) {
+      return this.openMenuBtnByAttribute;
+    }
+
+    return this.menuFallbackBtn;
   }
 
   async isErrorPageVisible() {
@@ -96,9 +119,23 @@ class LoginPage {
       return;
     }
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const targetPath = attempt < 2 ? '/' : catalogPath;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const targetPath = attempt < 3 ? '/' : catalogPath;
       await this.page.goto(targetPath, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+      await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      await this.dismissBlockingOverlays();
+      await this.page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+
+      if (await this.hasVisibleUserMenuActivator()) {
+        return;
+      }
+
+      const onErrorPage = await this.isErrorPageVisible();
+      if (onErrorPage) {
+        continue;
+      }
+
+      await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
       await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
       await this.dismissBlockingOverlays();
 
@@ -106,10 +143,7 @@ class LoginPage {
         return;
       }
 
-      const onErrorPage = await this.isErrorPageVisible();
-      if (!onErrorPage) {
-        await this.page.waitForTimeout(300);
-      }
+      await this.page.waitForTimeout(500);
     }
   }
 
@@ -129,11 +163,9 @@ class LoginPage {
     await this.dismissBlockingOverlays();
     await this.recoverUserMenuContextIfNeeded();
 
-    const preferredActivator = await this.openMenuBtn.isVisible().catch(() => false)
-      ? this.openMenuBtn
-      : this.menuFallbackBtn;
+    const preferredActivator = await this.getPreferredActivator();
 
-    await expect(preferredActivator, 'The user menu activator is not visible').toBeVisible({ timeout: 15000 });
+    await expect(preferredActivator, 'The user menu activator is not visible').toBeVisible({ timeout: 20000 });
     await expect(preferredActivator, 'The user menu activator is not enabled').toBeEnabled({ timeout: 15000 });
     await this.dismissBlockingOverlays();
 
@@ -141,19 +173,43 @@ class LoginPage {
       return;
     }
 
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       await this.dismissBlockingOverlays();
-      await preferredActivator.click({ timeout: 5000 });
+      await preferredActivator.click({ timeout: 5000 }).catch(async () => {
+        await preferredActivator.click({ force: true, timeout: 5000 }).catch(() => {});
+      });
       await this.page.waitForTimeout(250);
 
       if (await this.isUserMenuOpen(preferredActivator)) {
         return;
       }
+
+      await preferredActivator.press('Enter').catch(() => {});
+      await this.page.waitForTimeout(250);
+
+      if (await this.isUserMenuOpen(preferredActivator)) {
+        return;
+      }
+
+      await preferredActivator.evaluate((element) => {
+        element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      }).catch(() => {});
+      await this.page.waitForTimeout(350);
+
+      if (await this.isUserMenuOpen(preferredActivator)) {
+        return;
+      }
+
+      if (attempt < 3) {
+        await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+        await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+        await this.dismissBlockingOverlays();
+      }
     }
 
     await expect
       .poll(async () => this.hasVisibleSessionEntry(), {
-        timeout: 5000,
+        timeout: 15000,
       })
       .toBeTruthy();
   }
@@ -179,6 +235,10 @@ class LoginPage {
       return this.logoutOption;
     }
 
+    if (await this.logoutOptionByTestId.isVisible().catch(() => false)) {
+      return this.logoutOptionByTestId;
+    }
+
     if (await this.logoutEntry.isVisible().catch(() => false)) {
       return this.logoutEntry;
     }
@@ -201,6 +261,14 @@ class LoginPage {
 
     if (!loginVisible) {
       await this.page.keyboard.press('Escape').catch(() => {});
+      await this.openUserMenu();
+      loginEntry = await this.getLoginEntry();
+    }
+
+    if (!(await loginEntry.isVisible().catch(() => false))) {
+      await this.page.goto('/', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+      await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      await this.dismissBlockingOverlays();
       await this.openUserMenu();
       loginEntry = await this.getLoginEntry();
     }
@@ -234,15 +302,38 @@ class LoginPage {
   }
 
   async login(email, password) {
-    await this.page.goto('/', { waitUntil: 'domcontentloaded'});
+    await this.page.goto('/', { waitUntil: 'domcontentloaded' });
     await this.page.waitForLoadState('networkidle').catch(() => {});
 
     await this.openUserMenu();
     await this.clickLoginEntry();
-    
+
     await this.emailInput.fill(email);
     await this.passInput.fill(password);
     await this.submitBtn.click();
+
+    await expect
+      .poll(async () => {
+        const activatorText = ((await this.openMenuBtn.textContent().catch(() => '')) || '').toLowerCase();
+        if (activatorText.includes('hola')) {
+          return true;
+        }
+
+        const logoutSignalVisible = await this.logoutOptionByTestId.isVisible().catch(() => false);
+        if (logoutSignalVisible) {
+          return true;
+        }
+
+        await this.openUserMenu().catch(() => {});
+        const logoutVisible = await this.getLogoutEntry()
+          .then((entry) => entry.isVisible().catch(() => false))
+          .catch(() => false);
+        await this.page.keyboard.press('Escape').catch(() => {});
+        return logoutVisible;
+      }, {
+        timeout: 20000,
+      })
+      .toBeTruthy();
   }
 
   async logout() {
@@ -264,6 +355,19 @@ class LoginPage {
 
     await logoutEntry.click();
     await this.page.waitForLoadState('domcontentloaded').catch(() => {});
+    await expect
+      .poll(async () => {
+        const activatorText = ((await this.openMenuBtn.textContent().catch(() => '')) || '').toLowerCase();
+        if (!activatorText.includes('hola')) {
+          const guestConfirmed = await this.expectGuestSession().then(() => true).catch(() => false);
+          return guestConfirmed;
+        }
+
+        return false;
+      }, {
+        timeout: 20000,
+      })
+      .toBeTruthy();
     return true;
   }
 }

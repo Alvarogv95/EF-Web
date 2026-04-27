@@ -1,5 +1,6 @@
 const { expect } = require('@playwright/test');
 const { SelectDate } = require('../helpers/DateToday.helper');
+const t = require('../helpers/storefront.testids');
 
 // Encapsula la lógica del carrito principal.
 class MainCart {
@@ -7,7 +8,7 @@ class MainCart {
     this.page = page;
 
     // Locators de producto (izquierda)
-    this.containerItems = page.getByTestId('shopping-cart-item');
+    this.containerItems = page.getByTestId(t.cart.item);
     this.containerItem = this.containerItems.first();
     this.titleShoppingCart = page.getByText(/^Carrito$/);
 
@@ -19,22 +20,22 @@ class MainCart {
     this.cartProductSpinner = this.cartQuantityContainer.locator('input[inputmode="numeric"]').first();
     this.cartDecreaseButton = this.cartQuantityContainer.getByRole('button').filter({ hasText: '-' }).first();
     this.cartIncreaseButton = this.cartQuantityContainer.getByRole('button').filter({ hasText: '+' }).first();
-    this.cartDeleteIcon = page.getByTestId('remove-product-button').first();
+    this.cartDeleteIcon = page.getByTestId(t.cart.removeProduct).first();
 
     // Locators de envío (derecha)
     this.deliveryContainer = page.locator('.delivery-container').first();
     this.cartSendTo = page.getByText(/^Enviar a:$/).first();
     this.cartCitySelected = this.deliveryContainer.getByRole('button').first();
-    this.cartCitySelectedByTestId = page.getByTestId('delivery-address-select').first();
+    this.cartCitySelectedByTestId = page.getByTestId(t.delivery.addressSelect).first();
     this.cartCitySelectedFromSendTo = this.cartSendTo.locator('xpath=following::button[1]').first();
-    this.cartDeliveryDate = page.getByTestId('btn-activator-delivery-block-select').first();
+    this.cartDeliveryDate = page.getByTestId(t.delivery.deliveryBlockActivator).first();
     this.cartYouCan = page.getByText(/Podr[aá]s elegir el/i).first();
 
     // Locators de resumen
     this.orderSummaryTitle = page.getByText(/^Resumen del pedido$/);
     this.cartSubtotal = page.getByText(/^Subtotal$/);
-    this.cartSubtotalAmount = page.getByTestId('order-subtotal');
-    this.cartTotalAmount = page.getByTestId('order-total');
+    this.cartSubtotalAmount = page.getByTestId(t.orderSummary.subtotal);
+    this.cartTotalAmount = page.getByTestId(t.orderSummary.total);
 
     // Locators de botones/estados
     this.cartProceedToCheckoutButton = page.getByRole('button', { name: /continuar con la compra/i });
@@ -149,7 +150,7 @@ class MainCart {
   }
 
   async deleteProduct() {
-    const deleteButtonByTestId = this.page.getByTestId('remove-product-button').first();
+    const deleteButtonByTestId = this.page.getByTestId(t.cart.removeProduct).first();
     const deleteButtonFallback = this.containerItem.locator('button').last();
     const hasTestIdDeleteButton = await deleteButtonByTestId.isVisible().catch(() => false);
     const deleteButton = hasTestIdDeleteButton ? deleteButtonByTestId : deleteButtonFallback;
@@ -222,9 +223,9 @@ class MainCart {
     await this.cartIncreaseButton.click();
 
     await this.page.waitForFunction(
-      ({ initialQuantity, initialTotal }) => {
-        const quantityInput = document.querySelector('[test-id="shopping-cart-item"] input[inputmode="numeric"]');
-        const totalParts = Array.from(document.querySelectorAll('[test-id="order-total"] .currency__integer'))
+      ({ initialQuantity, initialTotal, itemTestId, totalTestId }) => {
+        const quantityInput = document.querySelector(`[test-id="${itemTestId}"] input[inputmode="numeric"]`);
+        const totalParts = Array.from(document.querySelectorAll(`[test-id="${totalTestId}"] .currency__integer`))
           .map((element) => element.textContent?.trim() || '')
           .join('');
 
@@ -234,7 +235,12 @@ class MainCart {
           (Number(quantityInput.value) !== initialQuantity || totalParts !== initialTotal)
         );
       },
-      { initialQuantity, initialTotal },
+      {
+        initialQuantity,
+        initialTotal,
+        itemTestId: t.cart.item,
+        totalTestId: t.orderSummary.total,
+      },
       { timeout: 15000 }
     );
   }
@@ -504,6 +510,20 @@ class MainCart {
 
   async getCartProductName() {
     return (await this.cartProductName.textContent())?.trim();
+  }
+
+  async getCartProductNames() {
+    const itemCount = await this.containerItems.count().catch(() => 0);
+    const productNames = [];
+
+    for (let index = 0; index < itemCount; index++) {
+      const productName = ((await this.containerItems.nth(index).locator('p').first().textContent().catch(() => '')) || '').trim();
+      if (productName) {
+        productNames.push(productName);
+      }
+    }
+
+    return productNames;
   }
 
   async getCartProductAmount() {

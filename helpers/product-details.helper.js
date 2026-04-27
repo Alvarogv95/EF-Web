@@ -16,7 +16,7 @@ function isLikelyPdpUrl(url) {
 
 async function navigateToUrlSafely(page, targetUrl) {
     try {
-        await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         return true;
     } catch (error) {
         if (isNavigationInterruption(error)) {
@@ -25,6 +25,10 @@ async function navigateToUrlSafely(page, targetUrl) {
 
         throw error;
     }
+}
+
+async function isDeliveryGateVisible(page) {
+    return page.getByText(/¿A dónde quieres enviar\?/i).first().isVisible().catch(() => false);
 }
 
 async function getListingProductCandidates(page, maxCandidates = 6) {
@@ -47,6 +51,13 @@ async function getListingProductCandidates(page, maxCandidates = 6) {
 }
 
 async function openFirstProductDetailsFromListing(page, detailsProduct, listingPath) {
+    // Bail out immediately if the listing page is gated by a location selector.
+    // Trying to navigate to candidate PDPs when the gate is active always redirects
+    // back to the listing, so we would burn the entire test timeout looping.
+    if (await isDeliveryGateVisible(page)) {
+        throw new Error('Listing delivery gate is blocking product navigation — location context was not persisted to the listing.');
+    }
+
     const notFoundTitle = page.getByText(/Esta p[aá]gina no existe/i);
     const candidates = await getListingProductCandidates(page);
     const listingUrl = new URL(listingPath, page.url());
@@ -69,13 +80,21 @@ async function openFirstProductDetailsFromListing(page, detailsProduct, listingP
 
         for (const targetUrl of navigationAttempts) {
             const navigationCompleted = await navigateToUrlSafely(page, targetUrl);
-            await page.waitForLoadState('networkidle').catch(() => {});
+            await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
 
             const currentUrl = page.url();
             const currentPath = new URL(currentUrl).pathname;
             const listingPathname = listingUrl.pathname;
 
             const stillInListing = currentPath === listingPathname && !isLikelyPdpUrl(currentUrl);
+
+            // If the navigation redirected back to the listing and the delivery gate is
+            // blocking the page, bail out immediately rather than looping through all
+            // candidates — each would hit the same wall and burn the test timeout.
+            if (stillInListing && await isDeliveryGateVisible(page)) {
+                throw new Error('Listing delivery gate is blocking product navigation — location context was not persisted to the listing.');
+            }
+
             if (!navigationCompleted && stillInListing) {
                 continue;
             }

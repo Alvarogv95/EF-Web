@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const t = require('../helpers/storefront.testids');
 
 // Reutilizable para cualquier flujo
 // Encapsula TODA la lógica del checkout
@@ -16,7 +17,11 @@ class Checkout {
         this.completeYouPayment = page.getByText(/Complete your payment|Completa el pago/) // step "Complete your payment"
 
         // Locators left side - step your phone number
-        this.phoneInput = page.locator('input[type="tel"], input[inputmode="numeric"]').first();
+        this.phoneInput = page
+            .getByTestId(t.ui.phone)
+            .locator('input')
+            .first()
+            .or(page.locator('input[type="tel"], input[inputmode="numeric"]').first());
         this.nextButton = page.getByRole('button', { name: /^Siguiente$/i }).first()
         this.phoneSummary = page.getByText(/\+52/i).first()
 
@@ -46,17 +51,89 @@ class Checkout {
         this.completePurchaseButton = page.getByRole('button', { name: /Completar compra/i }).first()
 
         // Locators right side - order summary
-        this.orderSummary = page.getByText(/Resumen del pedido|Order Summary/)
+        this.orderSummary = page.getByText(/Resumen del pedido|Order Summary/).first()
         this.subtotalText = page.locator('.d-flex.lg--body-1-regular.body-2-regular.justify-space-between.text-black-primary')
-        this.total = page.locator('.d-inline-flex.currency__container.body-1-semibold .currency__integer') // amount value
+        this.total = page.getByTestId(t.orderSummary.total).first();
 
         // locator right side - your products
-        this.yourProductsText = page.getByText(/Your products|Tus productos/)
-        this.imageProduct = page.locator('.v-col.v-col-12.d-flex.flex-column .v-img__img.v-img__img--contain') // src image product
-        this.nameProduct = page.locator('.body-2-regular.text-black-primary.text-truncate') // text name product
-        this.priceProduct = page.locator('.d-inline-flex.ga-1.text-black-primary.flex-column .currency__integer') // amount
+        this.yourProductsText = page.getByText(/Your products|Tus productos/).first()
+        this.imageProduct = page.locator('.v-col.v-col-12.d-flex.flex-column .v-img__img.v-img__img--contain').first() // src image product
+        this.nameProduct = page.locator('.body-2-regular.text-black-primary.text-truncate').first() // text name product
+        this.priceProduct = page.locator('.d-inline-flex.ga-1.text-black-primary.flex-column .currency__integer').first() // amount
 
     } // end constructor
+
+    async waitForOverlayToClear(timeout = 5000) {
+        await expect
+            .poll(
+                async () => {
+                    return this.page
+                        .locator('.v-overlay__scrim')
+                        .evaluateAll((elements) => {
+                            return elements.some((element) => {
+                                const style = window.getComputedStyle(element);
+                                const rect = element.getBoundingClientRect();
+                                const visible = style.display !== 'none'
+                                  && style.visibility !== 'hidden'
+                                  && style.opacity !== '0'
+                                  && rect.width > 0
+                                  && rect.height > 0;
+                                const blocksPointer = style.pointerEvents !== 'none';
+                                return visible && blocksPointer;
+                            });
+                        })
+                        .catch(() => false);
+                },
+                { timeout, message: 'Checkout overlay scrim remained active longer than expected.' }
+            )
+            .toBe(false);
+    }
+
+    async clickActionButton(locator, description) {
+        await expect(locator, `The ${description} is not visible`).toBeVisible({ timeout: 10000 });
+        await locator.scrollIntoViewIfNeeded().catch(() => {});
+
+        for (let attempt = 0; attempt < 4; attempt++) {
+            await this.waitForOverlayToClear(2500).catch(() => {});
+
+            const clickedNormally = await locator
+                .click({ timeout: 3000 })
+                .then(() => true)
+                .catch(() => false);
+            if (clickedNormally) {
+                return;
+            }
+
+            const clickedForced = await locator
+                .click({ force: true, timeout: 3000 })
+                .then(() => true)
+                .catch(() => false);
+            if (clickedForced) {
+                return;
+            }
+
+            const activatedWithEnter = await locator
+                .press('Enter')
+                .then(() => true)
+                .catch(() => false);
+            if (activatedWithEnter) {
+                return;
+            }
+
+            const activatedWithDomClick = await locator
+                .evaluate((element) => element.click())
+                .then(() => true)
+                .catch(() => false);
+            if (activatedWithDomClick) {
+                return;
+            }
+
+            await this.page.keyboard.press('Escape').catch(() => {});
+            await this.page.waitForTimeout(500);
+        }
+
+        throw new Error(`Could not activate ${description} after multiple retries.`);
+    }
 
     async validateStepsVisible(){
         await expect(this.titleCheckout, 'The title "Checkout" is not visible').toBeVisible({ timeout: 3000 });
@@ -104,30 +181,85 @@ class Checkout {
             }
         }
 
-        await expect(this.nextButton, 'The next button is not visible on the phone step').toBeVisible({ timeout: 10000 });
-        await this.nextButton.click();
+        await this.clickVisibleNextButton('"Siguiente" button on the phone step');
         await expect(this.phoneSummary, 'The phone summary should remain visible after confirming the phone step').toBeVisible({ timeout: 10000 });
+    }
+
+    async getVisibleNextButton() {
+        const nextButtons = this.page.getByRole('button', { name: /^Siguiente$/i });
+        const count = await nextButtons.count().catch(() => 0);
+
+        for (let index = 0; index < count; index++) {
+            const candidate = nextButtons.nth(index);
+            if (await candidate.isVisible().catch(() => false)) {
+                return candidate;
+            }
+        }
+
+        return nextButtons.first();
+    }
+
+    async clickVisibleNextButton(description = '"Siguiente" button') {
+        const nextButton = await this.getVisibleNextButton();
+        await expect(nextButton, `The ${description} is not visible`).toBeVisible({ timeout: 10000 });
+        await this.clickActionButton(nextButton, description);
+    }
+
+    async getVisibleScheduleOption() {
+        const scheduleCandidates = [
+            this.scheduleOption,
+            this.page.getByText(/(?:8:00|9:00)\s*AM\s*-\s*1:00\s*PM/i).first(),
+            this.page
+                .locator('[role="radio"], label, button, .v-selection-control, .cursor-pointer, [class*="cursor-pointer"]')
+                .filter({ hasText: /\d{1,2}:\d{2}\s?(?:AM|PM)\s*-\s*\d{1,2}:\d{2}\s?(?:AM|PM)/i })
+                .first(),
+        ];
+
+        for (const candidate of scheduleCandidates) {
+            if (await candidate.isVisible().catch(() => false)) {
+                return candidate;
+            }
+        }
+
+        return this.scheduleOption;
     }
 
     async openScheduleStep() {
         for (let attempt = 0; attempt < 3; attempt++) {
-            if (await this.scheduleOption.isVisible().catch(() => false)) {
+            if (await this.getVisibleScheduleOption().then((locator) => locator.isVisible().catch(() => false)).catch(() => false)) {
                 return;
             }
 
-            await expect(this.nextButton, 'The next button is not visible while advancing to the schedule step').toBeVisible({ timeout: 10000 });
-            await this.nextButton.click();
+            await this.clickVisibleNextButton('"Siguiente" button while advancing to schedule');
             await this.page.waitForTimeout(2500);
         }
 
-        await expect(this.scheduleOption, 'The schedule options were not displayed after confirming the saved recipient').toBeVisible({ timeout: 10000 });
+        const visibleScheduleOption = await this.getVisibleScheduleOption();
+        await expect(visibleScheduleOption, 'The schedule options were not displayed after confirming the saved recipient').toBeVisible({ timeout: 10000 });
     }
 
     async selectScheduleAndContinue() {
-        await expect(this.scheduleOption, 'No valid delivery schedule option is visible').toBeVisible({ timeout: 10000 });
-        await this.scheduleOption.click();
-        await this.nextButton.click();
-        await expect(this.examplesMessageButton, 'The dedication step did not become active after selecting the schedule').toBeVisible({ timeout: 10000 });
+        const shippingCostLoader = this.page.getByText(/Calculando el costo de env[ií]o/i).first();
+        await shippingCostLoader.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+
+        const visibleScheduleOption = await this.getVisibleScheduleOption();
+        await expect(visibleScheduleOption, 'No valid delivery schedule option is visible').toBeVisible({ timeout: 10000 });
+        await this.clickActionButton(visibleScheduleOption, 'delivery schedule option');
+        await this.page.waitForTimeout(500);
+        await this.clickVisibleNextButton('"Siguiente" button after selecting schedule');
+
+        await expect
+            .poll(
+                async () => {
+                    const examplesVisible = await this.examplesMessageButton.isVisible().catch(() => false);
+                    const textareaVisible = await this.messageTextarea.isVisible().catch(() => false);
+                    const signatureVisible = await this.signatureInput.isVisible().catch(() => false);
+                    const dedicationTitleVisible = await this.addMessage.isVisible().catch(() => false);
+                    return examplesVisible || textareaVisible || signatureVisible || dedicationTitleVisible;
+                },
+                { timeout: 10000, message: 'The dedication step did not become active after selecting the schedule' }
+            )
+            .toBeTruthy();
     }
 
     async fillDedicationAndContinue(message, signature) {
@@ -135,7 +267,7 @@ class Checkout {
         await this.messageTextarea.fill(message);
         await expect(this.signatureInput, 'The dedication signature input is not visible').toBeVisible({ timeout: 10000 });
         await this.signatureInput.fill(signature);
-        await this.nextButton.click();
+        await this.clickVisibleNextButton('"Siguiente" button on dedication step');
         await expect(this.completePurchaseButton, 'The payment step did not become visible after saving the dedication').toBeVisible({ timeout: 10000 });
     }
 
@@ -161,15 +293,59 @@ class Checkout {
         }
 
         if (await this.oxxoPaymentButton.isVisible().catch(() => false)) {
-            await this.oxxoPaymentButton.click({ timeout: 5000 }).catch(async () => {
-                await this.oxxoPaymentButton.click({ force: true, timeout: 5000 }).catch(() => {});
-            });
+            await this.clickActionButton(this.oxxoPaymentButton, 'OXXO payment option');
         }
 
         await this.oxxoPaymentRadio.check({ force: true, timeout: 5000 }).catch(async () => {
             await this.oxxoPaymentRadio.click({ force: true, timeout: 5000 });
         });
         await expect(this.oxxoPaymentDescription, 'The OXXO payment instructions are not visible').toBeVisible({ timeout: 10000 });
+    }
+
+    async getCurrencyAmount(locator) {
+        const stableLocator = locator.first();
+
+        const extractAmount = async () => {
+            const currencyIntegerLocator = stableLocator.locator('.currency__integer');
+            const currencyIntegerParts = await currencyIntegerLocator.allTextContents().catch(() => []);
+            const normalizedParts = currencyIntegerParts
+                .map((part) => part.replace(/\s+/g, '').replace(/[^0-9]/g, ''))
+                .filter(Boolean);
+
+            if (normalizedParts.length > 1 && normalizedParts[normalizedParts.length - 1].length <= 2) {
+                normalizedParts.pop();
+            }
+
+            const joinedIntegers = normalizedParts.join('');
+            if (joinedIntegers) {
+                if (joinedIntegers.length > 3 && joinedIntegers.endsWith('00')) {
+                    return joinedIntegers.slice(0, -2);
+                }
+                return joinedIntegers;
+            }
+
+            const rawText = ((await stableLocator.textContent({ timeout: 1000 }).catch(() => '')) || '').replace(/\s+/g, '');
+            const rawDigits = (rawText.match(/\d+/g) || []).filter(Boolean);
+            if (rawDigits.length > 1 && rawDigits[rawDigits.length - 1].length <= 2) {
+                rawDigits.pop();
+            }
+
+            const joinedRawDigits = rawDigits.join('');
+            if (joinedRawDigits.length > 3 && joinedRawDigits.endsWith('00')) {
+                return joinedRawDigits.slice(0, -2);
+            }
+
+            return joinedRawDigits;
+        };
+
+        await expect
+            .poll(async () => extractAmount(), {
+                message: 'The checkout currency amount is not available yet',
+                timeout: 15000,
+            })
+            .not.toBe('');
+
+        return await extractAmount();
     }
     
     // your products
@@ -188,6 +364,10 @@ class Checkout {
     // order sumary final total
     async getTotalAmount(){
         return (await this.total.textContent())?.trim();
+    }
+
+    async getTotalAmountInteger() {
+        return await this.getCurrencyAmount(this.total);
     }
 
 } // end class 

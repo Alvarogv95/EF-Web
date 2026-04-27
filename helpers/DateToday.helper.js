@@ -58,6 +58,32 @@ async function getDeliveryDateButton(page) {
     return dateButtonByTestId.first();
 }
 
+async function waitForDeliveryDateButtonReady(button, timeout = 10000) {
+    await expect(button, 'The delivery date button is not visible').toBeVisible({ timeout });
+    await expect
+        .poll(
+            async () => {
+                const [enabled, ariaDisabled, disabledAttribute, className] = await Promise.all([
+                    button.isEnabled().catch(() => false),
+                    button.getAttribute('aria-disabled').catch(() => null),
+                    button.getAttribute('disabled').catch(() => null),
+                    button.getAttribute('class').catch(() => ''),
+                ]);
+
+                const disabledByAttributes = String(ariaDisabled || '').toLowerCase() === 'true'
+                    || disabledAttribute !== null
+                    || String(className || '').includes('disabled');
+
+                return Boolean(enabled && !disabledByAttributes);
+            },
+            {
+                timeout,
+                message: 'The delivery date button never became interactable.',
+            }
+        )
+        .toBe(true);
+}
+
 function getDeliveryDateDialog(page) {
     return page
         .getByRole('dialog')
@@ -219,9 +245,12 @@ async function SelectDate(page) {
                 continue;
             }
 
-            await expect(dateButton, 'The delivery date button is not visible').toBeVisible({ timeout: 10000 });
+            await waitForDeliveryDateButtonReady(dateButton, 10000);
+            await dateButton.scrollIntoViewIfNeeded().catch(() => {});
             await dateButton.click({ timeout: 5000 }).catch(async () => {
-                await dateButton.click({ force: true, timeout: 5000 }).catch(() => {});
+                await dateButton.click({ force: true, timeout: 5000 }).catch(async () => {
+                    await dateButton.press('Enter').catch(() => {});
+                });
             });
             await dateDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
 

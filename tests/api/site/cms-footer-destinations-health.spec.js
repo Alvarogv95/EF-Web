@@ -1,0 +1,100 @@
+const { test, expect } = require('@playwright/test');
+
+const ENDPOINT = '/api/cms/footer';
+
+/**
+ * @param {number} status
+ * @param {string} url
+ */
+function assertDestinationStatus(status, url) {
+    expect(
+        status,
+        `${url} should respond (got ${status})`
+    ).toBeGreaterThanOrEqual(200);
+    expect(
+        status,
+        `${url} should not be a client/server error (got ${status})`
+    ).toBeLessThan(400);
+}
+
+/**
+ * Redes y WhatsApp suelen responder 400/401/403/429 a clientes automatizados.
+ * Validamos que el enlace no esté roto (404/410) y que no sea error de servidor.
+ * @param {number} status
+ * @param {string} url
+ */
+function assertSocialOrContactDestinationStatus(status, url) {
+    const isSocialOrWa = /(api\.whatsapp\.com|facebook\.com|instagram\.com|tiktok\.com|x\.com)\//i.test(url);
+
+    if (isSocialOrWa) {
+        expect(
+            [404, 410],
+            `${url} no debería ser enlace muerto (404/410); got ${status}`
+        ).not.toContain(status);
+        expect(status, `${url} no debería ser error 5xx; got ${status}`).toBeLessThan(500);
+        return;
+    }
+
+    assertDestinationStatus(status, url);
+}
+
+async function getFooterJson(request) {
+    const res = await request.get(ENDPOINT);
+    expect(res.status(), `${ENDPOINT} should return 200`).toBe(200);
+    return res.json();
+}
+
+/**
+ * Collects unique destination URLs from footer navigation sections (ayuda / legal / marketing).
+ * Excludes contact & payment blocks (covered separately or non-page links).
+ */
+function collectSectionDestinationUrls(body) {
+    const urls = new Set();
+    for (const section of body.sections || []) {
+        for (const item of section.items || []) {
+            const dest = item?.destination;
+            if (dest?.type === 'url' && typeof dest.content === 'string' && dest.content.length > 0) {
+                urls.add(dest.content);
+            }
+        }
+    }
+    return [...urls];
+}
+
+function collectContactDestinationUrls(body) {
+    const urls = new Set();
+    for (const item of body.contact_us?.items || []) {
+        const dest = item?.destination;
+        if (dest?.type === 'url' && typeof dest.content === 'string' && dest.content.length > 0) {
+            urls.add(dest.content);
+        }
+    }
+    return [...urls];
+}
+
+test.describe('CMS Footer destinations — marketing / legal link health', () => {
+
+    test('@regression ML-API-01 section links return 2xx/3xx', async ({ request }) => {
+        const body = await getFooterJson(request);
+        const urls = collectSectionDestinationUrls(body);
+
+        expect(urls.length, 'CMS footer should expose at least one section destination').toBeGreaterThan(0);
+
+        for (const url of urls) {
+            const res = await request.get(url, { maxRedirects: 10, timeout: 45000 });
+            assertDestinationStatus(res.status(), url);
+        }
+    });
+
+    test('@regression ML-API-02 contact / social destinations are reachable', async ({ request }) => {
+        const body = await getFooterJson(request);
+        const urls = collectContactDestinationUrls(body);
+
+        expect(urls.length, 'contact_us should expose destinations').toBeGreaterThan(0);
+
+        for (const url of urls) {
+            const res = await request.get(url, { maxRedirects: 10, timeout: 45000 });
+            assertSocialOrContactDestinationStatus(res.status(), url);
+        }
+    });
+});
