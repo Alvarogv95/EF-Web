@@ -342,6 +342,20 @@ class LoginPage {
 
     const logoutVisible = await logoutEntry.isVisible().catch(() => false);
     if (!logoutVisible) {
+      await this.dismissBlockingOverlays();
+      await this.page.goto('/', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+      await this.page.waitForLoadState('domcontentloaded', { timeout: 7000 }).catch(() => {});
+      await this.dismissBlockingOverlays();
+      await this.openUserMenu().catch(() => {});
+      const recoveredLogoutEntry = await this.getLogoutEntry();
+      const recoveredLogoutVisible = await recoveredLogoutEntry.isVisible().catch(() => false);
+      if (recoveredLogoutVisible) {
+        await recoveredLogoutEntry.click();
+        await this.page.waitForLoadState('domcontentloaded').catch(() => {});
+        await this.expectGuestSession();
+        return true;
+      }
+
       const loginEntry = await this.getLoginEntry();
       const isAlreadyGuest = await loginEntry.isVisible().catch(() => false);
 

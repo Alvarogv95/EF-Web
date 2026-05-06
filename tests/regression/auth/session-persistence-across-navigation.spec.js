@@ -48,7 +48,7 @@ test.describe('Auth — Persistencia de Sesión en Navegación Multi-Paso', () =
 
         await test.step('navigate to catalog and validate session is still active', async () => {
             await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-            await page.waitForLoadState('networkidle').catch(() => {});
+            await page.waitForLoadState('domcontentloaded').catch(() => {});
             await search.validateResultsPageLoaded();
             await assertSessionActive('catalog listing page');
             console.log('   ✅ Sesión activa en catálogo');
@@ -72,7 +72,7 @@ test.describe('Auth — Persistencia de Sesión en Navegación Multi-Paso', () =
 
         await test.step('navigate back to home and validate session is still active', async () => {
             await page.goto('/', { waitUntil: 'domcontentloaded' });
-            await page.waitForLoadState('networkidle').catch(() => {});
+            await page.waitForLoadState('domcontentloaded').catch(() => {});
             await loginPage.dismissBlockingOverlays();
             await assertSessionActive('home after full navigation round-trip');
             console.log('   ✅ Sesión activa tras round-trip completo (home → catálogo → PDP → home)');

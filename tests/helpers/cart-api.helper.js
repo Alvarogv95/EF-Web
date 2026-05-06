@@ -1,3 +1,5 @@
+const { getJsonWithRetry, requestWithRetry } = require('./api-resilience.helper');
+
 const KNOWN_PRODUCT_ID = 3; // "Clásico Amor con 12 Rosas Rojas" — stable test product
 const FALLBACK_CART_LOCATION = { storeId: 1, cityId: 15696 }; // Monterrey fallback
 
@@ -29,7 +31,7 @@ async function resolveCartLocation(page, context, options = {}) {
   } = options;
 
   await page.goto(cityPath, { waitUntil: 'domcontentloaded' });
-  await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+  await page.waitForLoadState('domcontentloaded', { timeout: 6000 }).catch(() => {});
 
   const cookies = await context.cookies();
   const efldl = cookies.find((cookie) => cookie.name === 'efldl');
@@ -50,7 +52,9 @@ async function resolveCartLocation(page, context, options = {}) {
 }
 
 async function clearProductFromCart(page, { storeId, cityId, productId = KNOWN_PRODUCT_ID }) {
-  await page.request.delete(`/api/shopping-cart/product/${productId}`, {
+  await requestWithRetry(page.request, 'delete', `/api/shopping-cart/product/${productId}`, {
+    attempts: 2,
+    retryDelayMs: 500,
     data: { location: { storeId, cityId } },
     failOnStatusCode: false,
   }).catch(() => {});
@@ -59,7 +63,9 @@ async function clearProductFromCart(page, { storeId, cityId, productId = KNOWN_P
 async function seedCartWithKnownProduct(page, { storeId, cityId, productId = KNOWN_PRODUCT_ID }) {
   await clearProductFromCart(page, { storeId, cityId, productId });
 
-  const addResponse = await page.request.post('/api/shopping-cart/product', {
+  const addResponse = await requestWithRetry(page.request, 'post', '/api/shopping-cart/product', {
+    attempts: 4,
+    retryDelayMs: 1000,
     data: buildKnownProductPayload({ storeId, cityId, productId }),
   });
 
@@ -67,12 +73,13 @@ async function seedCartWithKnownProduct(page, { storeId, cityId, productId = KNO
     throw new Error(`Adding the known product to cart should return 204. Received ${addResponse.status()}.`);
   }
 
-  const cartResponse = await page.request.get('/api/shopping-cart');
+  const { response: cartResponse, body: cart } = await getJsonWithRetry(page.request, '/api/shopping-cart', {
+    attempts: 4,
+    retryDelayMs: 1000,
+  });
   if (cartResponse.status() !== 200) {
     throw new Error(`Fetching cart after seed should return 200. Received ${cartResponse.status()}.`);
   }
-
-  const cart = await cartResponse.json();
   if ((cart.products?.count || 0) <= 0) {
     throw new Error('Seeded cart should contain at least one product.');
   }

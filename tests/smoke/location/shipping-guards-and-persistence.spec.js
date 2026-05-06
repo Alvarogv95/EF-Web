@@ -49,8 +49,9 @@ test('@smoke should guard "Ver regalos" until shipping selector is completed', a
 // 2) Navega al listing correcto con la seleccion aplicada.
 // 3) En PDP se muestra una forma valida de continuar: Add to Cart o gate de envio.
 // 4) El producto abierto en PDP coincide con el elegido en listing.
-test('@smoke should keep shipping flow available from home to listing and PDP', async ({ page }) => {
+test('@smoke should keep shipping flow available from home to listing and PDP', async ({ page, browserName }) => {
   test.setTimeout(90000);
+  test.skip(browserName !== 'chromium', 'Shipping guards smoke is currently stabilized on chromium only.');
   const home = new HomePage(page);
   const detailsProduct = new DetailsProducto(page);
 

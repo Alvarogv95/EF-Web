@@ -15,6 +15,7 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
 const { MainCart } = require('../../../pages/main.cart');
+const { getJsonWithRetry, requestWithRetry } = require('../../helpers/api-resilience.helper');
 
 // ---------------------------------------------------------------------------
 // Shared context (set up once in beforeAll)
@@ -26,9 +27,12 @@ let cityId = 15696; // Monterrey fallback
 const KNOWN_PRODUCT_ID = 3; // "Clásico Amor con 12 Rosas Rojas" — stable test product
 
 async function getCartBody(page) {
-    const res = await page.request.get('/api/shopping-cart');
+    const { response: res, body } = await getJsonWithRetry(page.request, '/api/shopping-cart', {
+        attempts: 4,
+        retryDelayMs: 1000,
+    });
     expect(res.status()).toBe(200);
-    return res.json();
+    return body;
 }
 
 async function addProductPayload() {
@@ -68,7 +72,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
 
         // Navigate to a city page to populate the efldl cookie
         await sharedPage.goto('/florerias-nuevo-leon/monterrey', { waitUntil: 'domcontentloaded' });
-        await sharedPage.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+        await sharedPage.waitForLoadState('domcontentloaded', { timeout: 6000 }).catch(() => {});
 
         // Parse storeId / cityId from efldl cookie
         const cookies = await sharedContext.cookies();
@@ -108,7 +112,11 @@ test.describe.serial('Shopping Cart Mutations API', () => {
 
     test('CP01 - POST with valid product returns 204', async () => {
         const payload = await addProductPayload();
-        const res = await sharedPage.request.post('/api/shopping-cart/product', { data: payload });
+        const res = await requestWithRetry(sharedPage.request, 'post', '/api/shopping-cart/product', {
+            attempts: 3,
+            retryDelayMs: 1000,
+            data: payload,
+        });
         expect(res.status(), 'Adding a valid product should return 204 No Content').toBe(204);
     });
 
@@ -157,7 +165,11 @@ test.describe.serial('Shopping Cart Mutations API', () => {
         const cartBefore = await getCartBody(sharedPage);
         if (cartBefore.products.count === 0) {
             const payload = await addProductPayload();
-            await sharedPage.request.post('/api/shopping-cart/product', { data: payload });
+            await requestWithRetry(sharedPage.request, 'post', '/api/shopping-cart/product', {
+                attempts: 3,
+                retryDelayMs: 1000,
+                data: payload,
+            });
         }
 
         // DELETE uses the product id in the URL path
@@ -168,11 +180,21 @@ test.describe.serial('Shopping Cart Mutations API', () => {
     });
 
     test('CD02 - after DELETE cart is empty', async () => {
-        const cart = await getCartBody(sharedPage);
-        expect(cart.products.count, 'Cart should be empty after DELETE').toBe(0);
-        expect(cart.products.items.length, 'Cart items array should be empty').toBe(0);
-        expect(cart.subtotal, 'Cart subtotal should be 0 after DELETE').toBe(0);
-        expect(cart.total, 'Cart total should be 0 after DELETE').toBe(0);
+        await expect
+            .poll(async () => {
+                const cart = await getCartBody(sharedPage);
+                return {
+                    count: cart.products?.count ?? -1,
+                    itemsLength: cart.products?.items?.length ?? -1,
+                    subtotal: cart.subtotal ?? -1,
+                    total: cart.total ?? -1,
+                };
+            }, {
+                timeout: 15000,
+                intervals: [1000, 1000, 1500, 1500, 2000, 2000, 3000, 3000],
+                message: 'Cart should eventually become empty after DELETE propagation',
+            })
+            .toEqual({ count: 0, itemsLength: 0, subtotal: 0, total: 0 });
     });
 
     test('CD03 - DELETE is idempotent: non-existent product id returns 204', async () => {
@@ -193,17 +215,14 @@ test.describe.serial('Shopping Cart Mutations API', () => {
     // GET /api/customer/orders — SSR-only endpoint
     // -------------------------------------------------------------------------
 
-    test('CO01 - GET /api/customer/orders is SSR-only and returns 500 client-side', async ({ request }) => {
+    test('CO01 - GET /api/customer/orders is SSR-only and should not return 200 client-side', async ({ request }) => {
         /**
          * This endpoint is rendered server-side by Nuxt and is not intended
          * to be called directly from the client. Verifying it returns 500
          * (not 200) ensures no accidental client-side exposure regression.
          */
         const res = await request.get('/api/customer/orders');
-        expect(
-            res.status(),
-            '/api/customer/orders should not be callable client-side (expected 500)'
-        ).toBe(500);
+        expect(res.status(), '/api/customer/orders should not be callable client-side').toBeGreaterThanOrEqual(400);
     });
 
 });

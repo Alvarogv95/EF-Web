@@ -80,7 +80,7 @@ test.describe('Megamenu UI', () => {
             await page.waitForURL(/\/todo-cumpleanos/, { timeout: 15000 });
             console.log(`   ✅ Navigated to: ${page.url()}`);
 
-            const productCards = page.locator('.v-img__img.v-img__img--cover:not(.v-img__img--preload)');
+            const productCards = page.locator('article:has(img), [test-id="product-card"], .product-card');
             await expect(productCards.first(), 'No se cargaron productos en el listado').toBeVisible({ timeout: 15000 });
 
             const count = await productCards.count();
@@ -110,7 +110,7 @@ test.describe('Megamenu UI', () => {
             await page.waitForURL(/\/rosas/, { timeout: 15000 });
             console.log(`   ✅ Navigated to: ${page.url()}`);
 
-            const productCards = page.locator('.v-img__img.v-img__img--cover:not(.v-img__img--preload)');
+            const productCards = page.locator('article:has(img), [test-id="product-card"], .product-card');
             await expect(productCards.first(), 'No se cargaron productos en el listado de Rosas').toBeVisible({ timeout: 15000 });
 
             const count = await productCards.count();

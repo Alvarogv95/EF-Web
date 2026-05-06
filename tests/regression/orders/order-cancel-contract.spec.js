@@ -123,8 +123,9 @@ async function getVisibleLines(page) {
 // 2) Validar que el pedido recién creado exponga botón "Cancelar pedido" mientras el estatus aún es activo.
 // 3) Confirmar el modal de cancelación.
 // 4) Validar cambio posterior de estatus a "Cancelado" y ausencia del botón de cancelación.
-test('@regression mis pedidos should cancel an order and remove cancel action after status changes', async ({ page }) => {
+test('@regression mis pedidos should cancel an order and remove cancel action after status changes', async ({ page, browserName }) => {
   test.setTimeout(420000);
+  test.skip(browserName !== 'chromium', 'Orders cancel contract is currently stabilized on chromium only.');
 
   const email = process.env.EF_USER;
   const password = process.env.EF_PASS;

@@ -265,12 +265,20 @@ class SecondaryCart {
       await shoppingCartNavigation;
 
       if (!/shoppingcart/.test(this.page.url())) {
+        if (await this.openCartButton.isVisible().catch(() => false)) {
+          await this.openCartButton.click({ timeout: 3000 }).catch(() => {});
+          await this.page.waitForURL(/shoppingcart/, { timeout: 8000 }).catch(() => null);
+        }
+      }
+
+      if (!/shoppingcart/.test(this.page.url())) {
         await this.page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
       }
     } catch {
       await this.page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
     }
 
+    await this.page.waitForLoadState('domcontentloaded', { timeout: 5000 }).catch(() => {});
     await expect(this.page, 'User was not redirected to the shopping cart page').toHaveURL(/shoppingcart/, { timeout: 15000 });
   }
 

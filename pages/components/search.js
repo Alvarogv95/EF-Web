@@ -29,6 +29,9 @@ class Search {
         this.listingCards = page.locator('.d-flex.flex-column.ga-0.ga-md-1');
         this.productCards = page.locator('.v-img__img.v-img__img--cover:not(.v-img__img--preload)');
         this.resultProductNames = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular');
+        this.fallbackListingCards = page.locator(
+            '[data-testid*="product" i], [class*="product-card" i], .v-card:has(.v-img), .v-card:has(.currency__container)'
+        );
     }
 
     // --- Validaciones de la barra de búsqueda ---
@@ -114,15 +117,23 @@ class Search {
     // --- Validaciones de la página de resultados ---
 
     async validateResultsPageLoaded() {
-        const hasVisibleCount = await this.resultsCount.isVisible({ timeout: 5000 }).catch(() => false);
+        const hasVisibleCount = await this.resultsCount.isVisible({ timeout: 7000 }).catch(() => false);
         if (hasVisibleCount) {
             return;
         }
 
         await expect
-            .poll(async () => this.listingCards.count(), {
-                timeout: 15000,
-                message: 'No se muestra el conteo de resultados ni tarjetas de listing',
+            .poll(async () => {
+                const [listingCount, productImageCount, productNameCount, fallbackCount] = await Promise.all([
+                    this.listingCards.count().catch(() => 0),
+                    this.productCards.count().catch(() => 0),
+                    this.resultProductNames.count().catch(() => 0),
+                    this.fallbackListingCards.count().catch(() => 0),
+                ]);
+                return Math.max(listingCount, productImageCount, productNameCount, fallbackCount);
+            }, {
+                timeout: 25000,
+                message: 'No se muestra el conteo de resultados ni señales de tarjetas de listing',
             })
             .toBeGreaterThan(0);
     }
@@ -137,7 +148,13 @@ class Search {
         await this.validateResultsPageLoaded();
         const hasVisibleCount = await this.resultsCount.isVisible().catch(() => false);
         if (!hasVisibleCount) {
-            return await this.listingCards.count().catch(() => 0);
+            const [listingCount, productImageCount, productNameCount, fallbackCount] = await Promise.all([
+                this.listingCards.count().catch(() => 0),
+                this.productCards.count().catch(() => 0),
+                this.resultProductNames.count().catch(() => 0),
+                this.fallbackListingCards.count().catch(() => 0),
+            ]);
+            return Math.max(listingCount, productImageCount, productNameCount, fallbackCount);
         }
 
         const text = (await this.resultsCount.textContent({ timeout: 1000 }).catch(() => '')) || '';

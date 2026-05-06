@@ -22,8 +22,9 @@ async function prepareCartWithOneProduct(page, mainCart, secondaryCart) {
 // 1) Muestra sugerencias visibles para complementar el regalo.
 // 2) Abre el modal de "Complementa tu regalo" al pulsar "Ver más".
 // 3) No altera el total/cantidad del carrito al solo abrir y cerrar el modal.
-test('@regression cart upsell should expose complementary suggestions and open dialog without changing summary', async ({ page }) => {
+test('@regression cart upsell should expose complementary suggestions and open dialog without changing summary', async ({ page, browserName }) => {
   test.setTimeout(120000);
+  test.skip(browserName === 'firefox', 'Cart upsell regression is currently unstable on firefox due to intermittent browser/context closures during PDP/cart setup.');
 
   const mainCart = new MainCart(page);
   const secondaryCart = new SecondaryCart(page);

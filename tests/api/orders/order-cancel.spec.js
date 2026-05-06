@@ -36,7 +36,7 @@ let suiteLock = null;
 
 async function loginThroughStorefrontAuth(page, email, password) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+  await page.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
 
   const csrfResponse = await requestWithRetry(page.request, 'get', '/api/auth/csrf', {
     attempts: 2,
@@ -156,6 +156,8 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
 
   test('OC02 - after DELETE the order detail and list reflect canceled status', async () => {
     test.skip(!cancelableOrder, 'No cancelable order is available in the first orders page.');
+    test.skip(!cancelReasonId, 'No cancel reason is available for the authenticated account.');
+    test.skip(!cancelResponseBody?.ok, 'Cancellation was not completed in OC01, skipping propagation checks.');
 
     await expect
       .poll(async () => {
@@ -183,7 +185,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
     expect(
       canceledOrderDetail.status.title,
       'Canceled order detail should expose a status title mentioning cancellation'
-    ).toMatch(/cancelado/i);
+    ).toMatch(/cancelado|canceled/i);
 
     expect(
       canceledOrderDetail.actions.cancelOrder,
@@ -202,6 +204,8 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
 
   test('OC03 - a second DELETE on the same order returns 422 already-canceled validation', async () => {
     test.skip(!cancelableOrder, 'No cancelable order is available in the first orders page.');
+    test.skip(!cancelReasonId, 'No cancel reason is available for the authenticated account.');
+    test.skip(!cancelResponseBody?.ok, 'Cancellation was not completed in OC01, skipping second-delete contract.');
 
     const response = await deleteOrder(sharedPage.request, {
       cancel_reason_id: cancelReasonId,

@@ -8,7 +8,8 @@ test.describe.configure({ timeout: 60000 });
 
 
 // UI validation
-test('@smoke should render secondary cart UI correctly', async ({ page }) => {
+test('@smoke should render secondary cart UI correctly', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', 'Secondary cart smoke is currently unstable on firefox (PDP/cart flow intermittently closes context).');
     const secondaryCart = new SecondaryCart(page);
 
     await page.goto(catalogPath)

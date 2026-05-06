@@ -87,7 +87,7 @@ async function waitForDeliveryDateButtonReady(button, timeout = 10000) {
 function getDeliveryDateDialog(page) {
     return page
         .getByRole('dialog')
-        .filter({ hasText: /¿Cuándo lo entregamos\?/i })
+        .filter({ hasText: /¿?Cu[aá]ndo lo entregamos\??|Fecha de entrega/i })
         .first();
 }
 
@@ -234,7 +234,7 @@ async function SelectDate(page) {
         return true;
     }
 
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
         let container = dateDialog;
         let isInlineSelector = false;
 
@@ -332,6 +332,14 @@ async function SelectDate(page) {
 
         if (await hasAnySelectedDeliveryDate(page)) {
             return true;
+        }
+
+        // Some variants apply the date immediately without explicit confirm UI.
+        if (!confirmationApplied) {
+            const checkedDateOption = container.locator('input[type="radio"]:checked').first();
+            if (await checkedDateOption.isVisible().catch(() => false)) {
+                return true;
+            }
         }
 
         if (!isInlineSelector) {

@@ -220,29 +220,27 @@ class MainCart {
 
     await expect(this.cartIncreaseButton, 'The increase quantity button is not visible').toBeVisible({ timeout: 15000 });
     await expect(this.cartIncreaseButton, 'The increase quantity button is not enabled').toBeEnabled({ timeout: 15000 });
-    await this.cartIncreaseButton.click();
+    await this.cartIncreaseButton.click({ timeout: 5000 }).catch(async () => {
+      await this.cartIncreaseButton.click({ force: true, timeout: 5000 });
+    });
 
-    await this.page.waitForFunction(
-      ({ initialQuantity, initialTotal, itemTestId, totalTestId }) => {
-        const quantityInput = document.querySelector(`[test-id="${itemTestId}"] input[inputmode="numeric"]`);
-        const totalParts = Array.from(document.querySelectorAll(`[test-id="${totalTestId}"] .currency__integer`))
-          .map((element) => element.textContent?.trim() || '')
-          .join('');
+    const changed = await expect
+      .poll(
+        async () => {
+          const quantity = await this.getCartQuantity().catch(() => initialQuantity);
+          const total = await this.getCartTotal().catch(() => initialTotal);
+          return quantity > initialQuantity || total !== initialTotal;
+        },
+        {
+          timeout: 20000,
+          message: 'Cart quantity/total should change after clicking increase',
+        }
+      )
+      .toBeTruthy()
+      .then(() => true)
+      .catch(() => false);
 
-        return Boolean(
-          quantityInput &&
-          totalParts &&
-          (Number(quantityInput.value) !== initialQuantity || totalParts !== initialTotal)
-        );
-      },
-      {
-        initialQuantity,
-        initialTotal,
-        itemTestId: t.cart.item,
-        totalTestId: t.orderSummary.total,
-      },
-      { timeout: 15000 }
-    );
+    return changed;
   }
 
   async updateDeliveryDateFromCart() {
@@ -278,9 +276,10 @@ class MainCart {
   async collectCheckoutEntrySignals({ resolveDateDialog = true } = {}) {
     await expect(this.cartProceedToCheckoutButton, 'The "Continuar con la compra" button is not enabled').toBeEnabled({ timeout: 5000 });
 
-    // Wait for the app to finish any pending requests before clicking,
-    // reducing the chance of hitting the intermittent JS exception in checkout navigation.
-    await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    // Prefer UI readiness checks over networkidle to avoid long-lived connections
+    // (analytics/websockets) blocking checkout progression.
+    await this.page.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(() => {});
+    await this.cartProceedToCheckoutButton.scrollIntoViewIfNeeded().catch(() => {});
 
     const relevantNetworkResponses = [];
     const allNetworkResponses = [];
@@ -308,17 +307,19 @@ class MainCart {
 
     const attemptCheckoutNavigation = async () => {
       await this.cartProceedToCheckoutButton.scrollIntoViewIfNeeded().catch(() => {});
+      const checkoutNavigation = this.page.waitForURL(/\/checkout/, { timeout: 12000 }).catch(() => null);
       try {
         await this.cartProceedToCheckoutButton.click({ timeout: 10000 });
       } catch {
         await this.cartProceedToCheckoutButton.click({ force: true, timeout: 10000 }).catch(() => {});
       }
-      await dateDialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+      await dateDialog.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {});
 
       if (await dateDialog.isVisible().catch(() => false)) {
         dateDialogHandled = true;
         if (!resolveDateDialog) {
           deliveryDateSelected = false;
+          await checkoutNavigation;
           return;
         }
 
@@ -330,11 +331,14 @@ class MainCart {
           const checkoutNav = this.page.waitForURL(/\/checkout/, { timeout: 15000 }).catch(() => null);
           await this.cartProceedToCheckoutButton.click();
           await checkoutNav;
+        } else {
+          // If date selection did not complete, still let navigation settle to collect better signals.
+          await checkoutNavigation;
         }
         return;
       }
 
-      await this.page.waitForURL(/\/checkout/, { timeout: 5000 }).catch(() => {});
+      await checkoutNavigation;
     };
 
     try {
@@ -349,7 +353,7 @@ class MainCart {
           // No date dialog involved — safe to retry the button click once.
           console.log('⚠️ First checkout navigation attempt failed, retrying after short wait...');
           await this.page.waitForTimeout(2000);
-          await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+          await this.page.waitForLoadState('domcontentloaded', { timeout: 5000 }).catch(() => {});
 
           if (await this.cartProceedToCheckoutButton.isVisible().catch(() => false)) {
             await attemptCheckoutNavigation();
@@ -361,7 +365,7 @@ class MainCart {
       if (!/\/checkout/.test(this.page.url())) {
         console.log('⚠️ Button click did not navigate to /checkout, trying direct navigation...');
         await this.page.goto('/checkout', { waitUntil: 'domcontentloaded' });
-        await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+        await this.page.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(() => {});
       }
     } finally {
       this.page.off('response', responseListener);

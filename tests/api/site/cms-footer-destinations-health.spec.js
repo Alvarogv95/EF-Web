@@ -44,6 +44,10 @@ async function getFooterJson(request) {
     return res.json();
 }
 
+function isLikelyExternalUrl(url) {
+    return /^https?:\/\//i.test(String(url || ''));
+}
+
 /**
  * Collects unique destination URLs from footer navigation sections (ayuda / legal / marketing).
  * Excludes contact & payment blocks (covered separately or non-page links).
@@ -75,13 +79,15 @@ function collectContactDestinationUrls(body) {
 test.describe('CMS Footer destinations — marketing / legal link health', () => {
 
     test('@regression ML-API-01 section links return 2xx/3xx', async ({ request }) => {
+        test.setTimeout(120000);
         const body = await getFooterJson(request);
         const urls = collectSectionDestinationUrls(body);
 
         expect(urls.length, 'CMS footer should expose at least one section destination').toBeGreaterThan(0);
 
         for (const url of urls) {
-            const res = await request.get(url, { maxRedirects: 10, timeout: 45000 });
+            const timeout = isLikelyExternalUrl(url) ? 20000 : 45000;
+            const res = await request.get(url, { maxRedirects: 10, timeout, failOnStatusCode: false });
             assertDestinationStatus(res.status(), url);
         }
     });

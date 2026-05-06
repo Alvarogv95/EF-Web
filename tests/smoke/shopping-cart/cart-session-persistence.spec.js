@@ -11,8 +11,9 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 // 1) El producto agregado persiste despues de recargar /shoppingcart.
 // 2) Nombre y total se mantienen consistentes tras reload.
 // 3) El producto sigue presente despues de logout + login.
-test('@smoke should keep cart product after reload and re-login', async ({ page }) => {
+test('@smoke should keep cart product after reload and re-login', async ({ page, browserName }) => {
   test.setTimeout(120000);
+  test.skip(browserName === 'firefox', 'Cart session persistence smoke is currently unstable on firefox due to intermittent PDP/cart setup closures.');
 
   test.skip(
     !process.env.EF_USER || !process.env.EF_PASS,

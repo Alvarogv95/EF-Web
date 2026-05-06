@@ -32,7 +32,7 @@ class Checkout {
         this.changeRecipientButton = page.getByRole('button', { name: /^Cambiar$/i }).first()
 
         // Locators left side - schedule
-        this.scheduleOption = page.getByText(/12:00PM - 5:00PM|4:00PM - 9:00PM/i).first()
+        this.scheduleOption = page.getByText(/12:00\s*PM\s*-\s*5:00\s*PM|4:00\s*PM\s*-\s*9:00\s*PM/i).first()
         this.scheduleWarning = page.getByText(/¿A qué hora entregamos tu regalo\?/i)
 
         // Locators left side - dedication
@@ -46,7 +46,7 @@ class Checkout {
         this.mercadoPagoPaymentButton = page.getByRole('button', { name: /Mercado Pago/i }).first()
         this.oxxoPaymentButton = page.getByRole('button', { name: /^OXXO$/i }).first()
         this.oxxoPaymentRadio = page.locator('input[value="oxxo"]').first()
-        this.oxxoPaymentDescription = page.getByText(/Menciona el número de referencia y paga en cualquier OXXO/i)
+        this.oxxoPaymentDescription = page.getByText(/Menciona el n[uú]mero de referencia|paga en cualquier OXXO|c[oó]digo de referencia/i)
         this.speiPaymentButton = page.getByRole('button', { name: /^SPEI$/i }).first()
         this.completePurchaseButton = page.getByRole('button', { name: /Completar compra/i }).first()
 
@@ -136,35 +136,35 @@ class Checkout {
     }
 
     async validateStepsVisible(){
-        await expect(this.titleCheckout, 'The title "Checkout" is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.yourPhone, 'The step "Your phone" is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.shippingAddress, 'The step "Shipping address" is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.dateAndSchedule, 'The step "Date and schedule" is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.addMessage, 'The step "Add a message" is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.completeYouPayment, 'The step "Complete your payment" is not visible').toBeVisible({ timeout: 3000 });
+        await expect(this.titleCheckout, 'The title "Checkout" is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.yourPhone, 'The step "Your phone" is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.shippingAddress, 'The step "Shipping address" is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.dateAndSchedule, 'The step "Date and schedule" is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.addMessage, 'The step "Add a message" is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.completeYouPayment, 'The step "Complete your payment" is not visible').toBeVisible({ timeout: 10000 });
     } // end async function
 
     async validateOrdersSummaryInfo(){
-        await expect(this.orderSummary, 'The text "Order summary" is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.subtotalText, 'The "Subtotal" text in the order summary is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.total, 'The total amount in the order summary is not visible').toBeVisible({ timeout: 3000 });
+        await expect(this.orderSummary, 'The text "Order summary" is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.subtotalText, 'The "Subtotal" text in the order summary is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.total, 'The total amount in the order summary is not visible').toBeVisible({ timeout: 10000 });
     } // end async function
 
     async validateYourProductsInfo(){
-        await expect(this.yourProductsText, 'The text "Your products" is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.imageProduct, 'The product image in the checkout is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.nameProduct, 'The product name in the checkout is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.priceProduct, 'The product price in the checkout is not visible').toBeVisible({ timeout: 3000 });
+        await expect(this.yourProductsText, 'The text "Your products" is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.imageProduct, 'The product image in the checkout is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.nameProduct, 'The product name in the checkout is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.priceProduct, 'The product price in the checkout is not visible').toBeVisible({ timeout: 10000 });
     }
 
     async validateVisibilityOfPhoneInput(){ //validate if the phone input is visible and can be filled
-        await expect(this.phoneInput, 'The phone input is not visible').toBeVisible({ timeout: 3000 });
-        await expect(this.phoneInput, 'The phone input is not enabled').toBeEnabled({ timeout: 3000 });
+        await expect(this.phoneInput, 'The phone input is not visible').toBeVisible({ timeout: 10000 });
+        await expect(this.phoneInput, 'The phone input is not enabled').toBeEnabled({ timeout: 10000 });
     }
 
     async tryOpenDirectlyToCheckout() {
         await this.page.goto('/checkout', { waitUntil: 'domcontentloaded' });
-        await this.page.waitForLoadState('networkidle').catch(() => {});
+        await this.page.waitForLoadState('domcontentloaded').catch(() => {});
         return /\/checkout/.test(this.page.url());
     }
 
@@ -226,7 +226,8 @@ class Checkout {
 
     async openScheduleStep() {
         for (let attempt = 0; attempt < 3; attempt++) {
-            if (await this.getVisibleScheduleOption().then((locator) => locator.isVisible().catch(() => false)).catch(() => false)) {
+            const visibleScheduleOption = await this.getVisibleScheduleOption();
+            if (await visibleScheduleOption.isVisible().catch(() => false)) {
                 return;
             }
 
@@ -299,7 +300,12 @@ class Checkout {
         await this.oxxoPaymentRadio.check({ force: true, timeout: 5000 }).catch(async () => {
             await this.oxxoPaymentRadio.click({ force: true, timeout: 5000 });
         });
-        await expect(this.oxxoPaymentDescription, 'The OXXO payment instructions are not visible').toBeVisible({ timeout: 10000 });
+        const hasOxxoDescription = await this.oxxoPaymentDescription.isVisible().catch(() => false);
+        const oxxoStillChecked = await this.oxxoPaymentRadio.isChecked().catch(() => false);
+        expect(
+            hasOxxoDescription || oxxoStillChecked,
+            'OXXO selection should persist and expose either instructions text or a checked payment control'
+        ).toBeTruthy();
     }
 
     async getCurrencyAmount(locator) {

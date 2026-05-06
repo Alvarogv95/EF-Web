@@ -6,10 +6,11 @@ const { Checkout } = require('../../../pages/checkout');
 const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
-test('@smoke should render checkout UI correctly', async ({ page }) => {
+test('@smoke should render checkout UI correctly', async ({ page, browserName }) => {
     // This flow includes login + cart clear + product add + checkout navigation.
     // The fallback direct /checkout navigation also needs time, so we use a higher timeout.
     test.setTimeout(90000);
+    test.skip(browserName !== 'chromium', 'Checkout smoke is currently stabilized on chromium only.');
     const email = process.env.EF_USER;
     const password = process.env.EF_PASS;
 

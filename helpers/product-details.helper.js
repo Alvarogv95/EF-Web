@@ -32,9 +32,16 @@ async function isDeliveryGateVisible(page) {
 }
 
 async function getListingProductCandidates(page, maxCandidates = 6) {
-    const productNameLocator = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular');
+    const productNameLocator = page.locator(
+        '.text-black-primary.text-truncate.text-ellipsis.body-1-regular, article h2, article h3, article p'
+    );
 
-    await expect(productNameLocator.first(), 'No visible product names were found in the listing').toBeVisible({ timeout: 15000 });
+    await expect
+        .poll(async () => productNameLocator.count().catch(() => 0), {
+            timeout: 15000,
+            message: 'No visible product names were found in the listing',
+        })
+        .toBeGreaterThan(0);
 
     return productNameLocator.evaluateAll((nodes, limit) =>
         nodes
@@ -80,7 +87,7 @@ async function openFirstProductDetailsFromListing(page, detailsProduct, listingP
 
         for (const targetUrl of navigationAttempts) {
             const navigationCompleted = await navigateToUrlSafely(page, targetUrl);
-            await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+            await page.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => {});
 
             const currentUrl = page.url();
             const currentPath = new URL(currentUrl).pathname;
