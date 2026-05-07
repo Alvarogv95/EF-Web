@@ -1,3 +1,9 @@
+// Objetivo:
+// Validar el flujo de social login session en regression para el modulo de auth.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 /**
  * Regression: Sesión OAuth con proveedores sociales (storageState)
  * ──────────────────────────────────────────────────────────────────────────

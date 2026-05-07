@@ -7,6 +7,12 @@ const { MainCart } = require('../../../pages/main.cart');
 const { Checkout } = require('../../../pages/checkout');
 const { LoginPage } = require('../../../pages/login.page');
 
+// Objetivo:
+// Validar el flujo de coupon oxxo totals contract en regression para el modulo de purchase.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 const VALID_COUPON_CODE = (process.env.EF_VALID_COUPON || '').trim();
 
 function normalizeText(value) {

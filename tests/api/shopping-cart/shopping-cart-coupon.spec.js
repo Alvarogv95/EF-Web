@@ -16,6 +16,12 @@
  *   explícita de data issue en QA.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el contrato API de cupones aplicados al carrito.
+// Validaciones clave:
+// 1) Manejo correcto de cupon valido/invalido.
+// 2) Impacto esperado en montos y resumen del carrito.
 const {
   getJsonWithRetry,
   requestWithRetry,

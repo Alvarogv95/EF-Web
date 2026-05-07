@@ -11,6 +11,12 @@ const {
   selectHomeLocation,
 } = require('../../helpers/home-shipping-selector.helper');
 
+// Objetivo:
+// Validar el flujo de notifications modal dismiss en smoke para el modulo de home.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 function generateRandomPhone10Digits() {
   const ladaPrefix = '81';
   const remainingDigits = Math.floor(Math.random() * 100_000_000)

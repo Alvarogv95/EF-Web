@@ -15,6 +15,12 @@
  * - Requerida. En QA una petición anónima responde con 500.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el contrato del detalle de pedido.
+// Validaciones clave:
+// 1) Presencia de datos comerciales clave (productos, montos, estatus).
+// 2) Integridad de campos de entrega/pago/referencia en el detalle.
 const {
   getJsonWithRetry,
   requestWithRetry,

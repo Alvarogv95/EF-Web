@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el flujo de home banner en smoke para el modulo de home.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 /**
  * Objetivo:
  * Validar específicamente banners del home (principal y secundario):

@@ -11,6 +11,12 @@ const {
 } = require('../../../pages/components/location-selector');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de checkout city change recovery en regression para el modulo de checkout.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 function normalizeText(value) {
   return String(value || '')
     .normalize('NFD')

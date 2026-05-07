@@ -13,6 +13,12 @@
  *   path se salta de forma controlada.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el flujo API de cancelacion de pedido y su contrato de respuesta.
+// Validaciones clave:
+// 1) Cambio de estado esperado tras cancelar.
+// 2) Mensajes/campos de confirmacion consistentes en la respuesta.
 const {
   getJsonWithRetry,
   requestWithRetry,

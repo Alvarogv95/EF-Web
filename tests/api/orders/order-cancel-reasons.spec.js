@@ -11,6 +11,12 @@
  */
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el endpoint de razones de cancelacion de pedidos.
+// Validaciones clave:
+// 1) Lista de razones disponible y estructurada correctamente.
+// 2) Campos minimos por razon (id, descripcion, habilitacion) presentes.
+
 const ENDPOINT = '/api/order/cancel-reasons';
 
 let sharedContext = null;

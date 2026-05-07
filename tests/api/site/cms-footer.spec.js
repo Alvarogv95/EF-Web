@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el contrato del endpoint CMS Footer.
+// Validaciones clave:
+// 1) Estructura top-level y secciones de navegacion esperadas.
+// 2) Integridad de contact_us, payment_methods y metadatos del footer.
+
 const ENDPOINT = '/api/cms/footer';
 
 async function getFooterJson(request) {

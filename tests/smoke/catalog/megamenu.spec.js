@@ -2,6 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { Megamenu, MAIN_CATEGORIES } = require('../../../pages/components/megamenu');
 const { HomePage } = require('../../../pages/home.page');
 
+// Objetivo:
+// Validar el flujo de megamenu en smoke para el modulo de catalog.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 test.describe('Megamenu UI', () => {
 
     // Spec 1: Valida que el megamenu sea visible en el header y que todas

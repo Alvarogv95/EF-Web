@@ -6,6 +6,12 @@ const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { MainCart } = require('../../../pages/main.cart');
 const { SelectDate } = require('../../../helpers/DateToday.helper');
 
+// Objetivo:
+// Validar el flujo de product details en smoke para el modulo de catalog.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 // Spec 1: Navega al catálogo, abre el primer PDP disponible y valida que todos
 // los elementos de la página de detalle de producto estén visibles y correctos
 // (imagen, título, precio, botón de agregar, selector de entrega, etc.).

@@ -43,6 +43,12 @@
  * All tests share a single login via beforeAll to keep runtime minimal.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el contrato de direcciones del cliente autenticado.
+// Validaciones clave:
+// 1) Lectura/estructura de direcciones con campos requeridos.
+// 2) Consistencia de tipos y valores minimos de direccion/contacto.
 const { LoginPage }    = require('../../../pages/login.page');
 
 const ENDPOINT = '/api/customer/address';

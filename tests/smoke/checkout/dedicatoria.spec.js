@@ -5,6 +5,12 @@ const { MainCart } = require('../../../pages/main.cart');
 const { Checkout } = require('../../../pages/checkout');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de dedicatoria en smoke para el modulo de checkout.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 // Helper local: navega al catálogo, añade el primer producto y llega al carrito principal.
 async function addProductAndOpenCart(page) {
     const secondaryCart = new SecondaryCart(page);

@@ -22,6 +22,12 @@
  */
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el contrato del endpoint de detalle de producto.
+// Validaciones clave:
+// 1) Respuesta exitosa para SKU/producto valido.
+// 2) Campos clave de contenido comercial presentes (nombre, precio, disponibilidad, imagenes).
+
 const ENDPOINT  = '/api/product/details';
 const TEST_SKU  = '001'; // "Clásico Amor con 12 Rosas Rojas" — stable QA product
 const STORE_SLUG = 'florerias-nuevo-leon';

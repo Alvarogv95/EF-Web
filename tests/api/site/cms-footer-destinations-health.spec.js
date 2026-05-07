@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar salud de destinos (links) del CMS Footer.
+// Validaciones clave:
+// 1) URLs recolectadas desde secciones del footer.
+// 2) Estado HTTP aceptable para enlaces internos y externos.
+
 const ENDPOINT = '/api/cms/footer';
 
 /**

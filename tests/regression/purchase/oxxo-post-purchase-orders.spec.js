@@ -8,6 +8,12 @@ const { OrdersPage } = require('../../../pages/orders.page');
 const { HomePage } = require('../../../pages/home.page');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de oxxo post purchase orders en regression para el modulo de purchase.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 function normalizeText(value) {
   return String(value || '')
     .normalize('NFD')

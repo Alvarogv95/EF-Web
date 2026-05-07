@@ -6,6 +6,12 @@ const { Checkout } = require('../../../pages/checkout');
 const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de checkout en smoke para el modulo de checkout.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 test('@smoke should render checkout UI correctly', async ({ page, browserName }) => {
     // This flow includes login + cart clear + product add + checkout navigation.
     // The fallback direct /checkout navigation also needs time, so we use a higher timeout.

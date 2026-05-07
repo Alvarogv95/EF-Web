@@ -24,6 +24,12 @@
  */
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el endpoint de consulta de productos con distintos parametros.
+// Validaciones clave:
+// 1) Respuesta coherente para filtros/querys validos.
+// 2) Estructura y metadatos de resultados consistentes con el contrato.
+
 const ENDPOINT = '/api/product/query';
 const STORE = 'florerias-nuevo-leon';
 const CITY  = 'monterrey';

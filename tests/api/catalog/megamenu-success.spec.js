@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar que el endpoint de megamenu responda exitosamente con estructura utilizable.
+// Validaciones clave:
+// 1) Estado HTTP exitoso.
+// 2) Jerarquia minima de categorias/subcategorias con campos requeridos.
+
 function buildCandidateMegamenuUrls() {
   const candidates = [];
 

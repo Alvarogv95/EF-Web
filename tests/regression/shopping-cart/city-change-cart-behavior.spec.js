@@ -8,6 +8,12 @@ const {
   LOCATION_GUADALAJARA,
 } = require('../../../pages/components/location-selector');
 
+// Objetivo:
+// Validar el flujo de city change cart behavior en regression para el modulo de shopping-cart.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 const EXPECTED_CART_BEHAVIOR = (process.env.CITY_CHANGE_CART_BEHAVIOR || 'either').trim().toLowerCase();
 const VALID_CART_BEHAVIORS = new Set(['persist', 'clear', 'either']);
 

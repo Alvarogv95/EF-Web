@@ -14,6 +14,12 @@ const {
   openOrderReportFromDetailIfAvailable,
 } = require('../../helpers/clients-page.actions');
 
+// Objetivo:
+// Validar el flujo de clients authenticated orders engagement en smoke para el modulo de clients.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 test.describe('Clients authenticated orders and engagement smoke', () => {
   test('@smoke authenticated orders/rewards/reminders should remain stable', async ({ page }) => {
     test.setTimeout(180000);

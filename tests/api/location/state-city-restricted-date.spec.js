@@ -36,6 +36,12 @@
  * If EF_USER / EF_PASS are absent the tests are skipped automatically.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar restricciones de fecha por estado/ciudad en endpoints de ubicacion.
+// Validaciones clave:
+// 1) Respuesta consistente para fechas restringidas/no restringidas.
+// 2) Reglas de disponibilidad de fecha alineadas al contrato esperado.
 const { LoginPage } = require('../../../pages/login.page');
 
 const ENDPOINT  = '/api/state-city/restricted-date';

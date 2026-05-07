@@ -13,6 +13,12 @@
  * not testable via API — it is documented in CO01 below.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar mutaciones del carrito por API (agregar/actualizar/eliminar).
+// Validaciones clave:
+// 1) Efecto esperado de cada mutacion sobre el estado del carrito.
+// 2) Consistencia de conteos, items y montos tras las operaciones.
 const { LoginPage } = require('../../../pages/login.page');
 const { MainCart } = require('../../../pages/main.cart');
 const { getJsonWithRetry, requestWithRetry } = require('../../helpers/api-resilience.helper');

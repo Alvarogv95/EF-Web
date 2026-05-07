@@ -13,6 +13,12 @@
  * redundant full-flow setups per test.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el contrato del endpoint de adicionales del carrito.
+// Validaciones clave:
+// 1) Estructura de count/items y consistencia entre ambos.
+// 2) Campos comerciales de adicionales (precio, moneda, disponibilidad) validos.
 const { LoginPage } = require('../../../pages/login.page');
 const { MainCart } = require('../../../pages/main.cart');
 const {

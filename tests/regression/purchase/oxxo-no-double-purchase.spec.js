@@ -7,6 +7,12 @@ const { Checkout } = require('../../../pages/checkout');
 const { LoginPage } = require('../../../pages/login.page');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de oxxo no double purchase en regression para el modulo de purchase.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 function normalizeText(value) {
   return String(value || '')
     .normalize('NFD')

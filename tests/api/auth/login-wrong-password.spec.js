@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar la respuesta del login cuando la contrasena es incorrecta.
+// Validaciones clave:
+// 1) Codigo de estado esperado para credencial invalida.
+// 2) Mensaje/estructura de error alineada al contrato de auth.
+
 function resolveApiUrl(path, explicitUrl) {
   if (explicitUrl) {
     return explicitUrl;

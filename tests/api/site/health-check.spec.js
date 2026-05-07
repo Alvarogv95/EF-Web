@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el endpoint de health-check del sitio.
+// Validaciones clave:
+// 1) Disponibilidad del servicio con estado exitoso.
+// 2) Campos de salud/version minima presentes en la respuesta.
+
 function getHealthCandidates() {
   const configured = process.env.HEALTHCHECK_PATH || process.env.HEALTHCHECK_URL || '';
   const defaults = [

@@ -44,6 +44,12 @@
  * non-zero), then call the endpoint once and share the body across all tests.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el contrato del endpoint de metodos de pago en checkout.
+// Validaciones clave:
+// 1) Disponibilidad de metodos esperados segun contexto de compra.
+// 2) Campos clave de cada metodo presentes y con formato valido.
 const { LoginPage }    = require('../../../pages/login.page');
 const {
     KNOWN_PRODUCT_ID,

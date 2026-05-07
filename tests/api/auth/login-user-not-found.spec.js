@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar la respuesta del login cuando el usuario no existe.
+// Validaciones clave:
+// 1) Codigo de estado esperado para "usuario no encontrado".
+// 2) Mensaje/estructura de error consistente con el contrato.
+
 function resolveApiUrl(path, explicitUrl) {
   if (explicitUrl) {
     return explicitUrl;

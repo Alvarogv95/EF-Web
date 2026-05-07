@@ -3,6 +3,12 @@ const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { addSecondProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de secondary cart en smoke para el modulo de shopping-cart.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 test.describe.configure({ timeout: 60000 });
 
 

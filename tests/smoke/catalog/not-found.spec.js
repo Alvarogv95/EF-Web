@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el flujo de not found en smoke para el modulo de catalog.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 // URLs que garantizan una respuesta 404 en el sitio.
 // Se usan slugs imposibles (guid-like) para evitar que el sitio cree
 // esos productos/rutas en el futuro y haga pasar los tests por razón equivocada.

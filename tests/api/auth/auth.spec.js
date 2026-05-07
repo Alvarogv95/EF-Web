@@ -25,6 +25,12 @@
  */
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el contrato base de autenticacion y salud de los endpoints de auth.
+// Validaciones clave:
+// 1) Codigos de estado esperados por escenario.
+// 2) Estructura minima de respuesta y mensajes de error/ok.
+
 test.describe('Auth API - NextAuth endpoints', () => {
 
     // -------------------------------------------------------------------------

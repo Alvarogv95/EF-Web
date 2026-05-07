@@ -1,6 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const { getJsonWithRetry } = require('../../helpers/api-resilience.helper');
 
+// Objetivo:
+// Validar el contrato del endpoint de configuracion de landing.
+// Validaciones clave:
+// 1) Estructura de bloques/banneres principales.
+// 2) Coherencia minima de colecciones y variantes (desktop/mobile).
+
 const ENDPOINT = '/api/v1/app/landing-config';
 
 async function getLandingConfigJson(request) {

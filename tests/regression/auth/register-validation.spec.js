@@ -2,6 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { RegisterPage, generateTestEmail, generateMexicanPhone } = require('../../../pages/register.page');
 const { LoginPage } = require('../../../pages/login.page');
 
+// Objetivo:
+// Validar el flujo de register validation en regression para el modulo de auth.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 const TEST_PASSWORD = 'QaEF2024!Reg';
 
 // Objetivo:

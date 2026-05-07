@@ -23,6 +23,12 @@
  * All tests share a single login via beforeAll.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el contrato del perfil de cliente enfocado en telefono/contacto.
+// Validaciones clave:
+// 1) Presencia de campos de telefono y datos de perfil relevantes.
+// 2) Formato y consistencia de valores retornados por el endpoint.
 const { LoginPage }    = require('../../../pages/login.page');
 
 const ENDPOINT = '/api/customer/profile/phone-number';

@@ -1,6 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const { HomePage } = require('../../../pages/home.page');
 
+// Objetivo:
+// Validar el flujo de home navigation en smoke para el modulo de home.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 const criticalHomeCategories = [
   { name: 'Cumpleaños', href: '/todo-cumpleanos?mc=14', expectedPath: /\/todo-cumpleanos/ },
   { name: 'Flores y plantas', href: '/todas-las-flores?mc=5', expectedPath: /\/todas-las-flores/ },

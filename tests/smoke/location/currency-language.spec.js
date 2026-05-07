@@ -2,6 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { CurrencyLanguageSelector } = require('../../../pages/components/currency-language-selector');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de currency language en smoke para el modulo de location.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 test.describe('Selector de Moneda e Idioma', () => {
 
     // Spec 1: El header expone el botón activador "Español $MXN". Al hacer click,

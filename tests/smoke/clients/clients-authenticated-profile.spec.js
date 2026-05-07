@@ -10,6 +10,12 @@ const {
 } = require('../../helpers/clients-deep-functional.helper');
 const { openMyInfoEditModalByIndex } = require('../../helpers/clients-page.actions');
 
+// Objetivo:
+// Validar el flujo de clients authenticated profile en smoke para el modulo de clients.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 test.describe('Clients authenticated profile smoke', () => {
   test('@smoke authenticated profile/account sections should remain stable', async ({ page }) => {
     test.setTimeout(180000);

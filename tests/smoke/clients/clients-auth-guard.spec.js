@@ -1,6 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
 
+// Objetivo:
+// Validar el flujo de clients auth guard en smoke para el modulo de clients.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 /**
  * Objetivo:
  * Verificar que rutas protegidas de /clients estén resguardadas cuando el usuario

@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el flujo de checkout status en smoke para el modulo de checkout.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 /**
  * Objetivo:
  * Validar que la pantalla de estatus de pedido siga renderizando correctamente.

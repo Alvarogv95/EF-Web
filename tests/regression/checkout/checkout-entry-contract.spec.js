@@ -6,6 +6,12 @@ const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { MainCart } = require('../../../pages/main.cart');
 const { Checkout } = require('../../../pages/checkout');
 
+// Objetivo:
+// Validar el flujo de checkout entry contract en regression para el modulo de checkout.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 function getNonStaticResponses(responses = []) {
   return responses.filter(
     ({ url }) => !/\.(js|css|png|jpg|jpeg|svg|gif|webp|ico|woff2?|map)(\?|$)/i.test(url)

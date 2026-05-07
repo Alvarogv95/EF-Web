@@ -4,6 +4,12 @@ const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { addFirstProductToCart, addSecondProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de multi product cart en smoke para el modulo de shopping-cart.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 async function openMainCart(page) {
     for (let attempt = 0; attempt < 3; attempt++) {
         await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});

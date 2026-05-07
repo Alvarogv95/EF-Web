@@ -13,6 +13,12 @@
  * Requires EF_USER and EF_PASS to be set (via .env.qa or env vars).
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Ejecutar una utilidad de limpieza para cancelar pedidos activos del usuario QA.
+// Validaciones clave:
+// 1) Identificacion de pedidos cancelables.
+// 2) Ejecucion de cancelacion y verificacion de resultado por pedido.
 const { LoginPage } = require('../../pages/login.page');
 const { OrdersPage } = require('../../pages/orders.page');
 

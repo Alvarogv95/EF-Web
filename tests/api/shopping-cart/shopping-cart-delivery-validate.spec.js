@@ -14,6 +14,12 @@
  *   aquí validamos el contrato autenticado estable del endpoint.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el endpoint de validacion de entrega del carrito.
+// Validaciones clave:
+// 1) Respuesta coherente para combinaciones de direccion/fecha/horario.
+// 2) Senales claras de disponibilidad o restriccion de entrega.
 const {
   parseJsonResponse,
   requestWithRetry,

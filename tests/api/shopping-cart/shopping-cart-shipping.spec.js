@@ -21,6 +21,12 @@
  * redundant full-flow setups per test.
  */
 const { test, expect } = require('@playwright/test');
+
+// Objetivo:
+// Validar el contrato de informacion de envio asociada al carrito.
+// Validaciones clave:
+// 1) Campos de envio presentes y con formato esperado.
+// 2) Coherencia de costo/ventana/reglas de envio en la respuesta.
 const { LoginPage } = require('../../../pages/login.page');
 const {
     KNOWN_PRODUCT_ID,

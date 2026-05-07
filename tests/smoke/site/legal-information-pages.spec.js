@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el flujo de legal information pages en smoke para el modulo de site.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 /**
  * Rutas internas del storefront QA/prod donde vive contenido legal / FAQ.
  * Evitamos rutas que en QA respondan sin contenido útil (p. ej. políticas con 422 en document).

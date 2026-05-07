@@ -16,6 +16,12 @@
  */
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el endpoint de pedidos del cliente autenticado.
+// Validaciones clave:
+// 1) Estructura de listado de pedidos y sus campos principales.
+// 2) Coherencia de estados, fechas y montos en la respuesta.
+
 const ENDPOINT = '/api/customer/orders?page_number=1&filter=all';
 
 let sharedContext = null;

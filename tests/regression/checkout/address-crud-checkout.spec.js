@@ -6,6 +6,12 @@ const { MainCart } = require('../../../pages/main.cart');
 const { Checkout } = require('../../../pages/checkout');
 const { LoginPage } = require('../../../pages/login.page');
 
+// Objetivo:
+// Validar el flujo de address crud checkout en regression para el modulo de checkout.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 const ADDRESS_MARKER_STREET = 'QA CRUD Calle 9001';
 const ADDRESS_MARKER_NUMBER = '123';
 const ADDRESS_MARKER_NEIGHBORHOOD = 'QA Colonia';

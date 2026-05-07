@@ -5,6 +5,12 @@ const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
 const { getJsonWithRetry } = require('../../helpers/api-resilience.helper');
 
+// Objetivo:
+// Validar el contrato general del endpoint principal de shopping cart.
+// Validaciones clave:
+// 1) Estructura y tipos de campos top-level e items.
+// 2) Consistencia matematica minima de montos y conteos del carrito.
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CART_ENDPOINT = '/api/shopping-cart';
 

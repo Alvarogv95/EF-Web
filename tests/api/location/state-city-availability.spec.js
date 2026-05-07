@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar la disponibilidad de estados/ciudades para cobertura comercial.
+// Validaciones clave:
+// 1) Estructura correcta del catalogo de ubicaciones.
+// 2) Disponibilidad y flags de habilitacion coherentes por ciudad/estado.
+
 const ENDPOINT = '/api/state-city/availability';
 // Mexico has exactly 32 states
 const MEXICO_STATE_COUNT = 32;

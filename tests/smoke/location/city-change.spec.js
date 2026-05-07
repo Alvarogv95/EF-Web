@@ -2,6 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { LocationSelector, LOCATION_MONTERREY, LOCATION_GUADALAJARA } = require('../../../pages/components/location-selector');
 const { Search } = require('../../../pages/components/search');
 
+// Objetivo:
+// Validar el flujo de city change en smoke para el modulo de location.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 test.describe('City Change Mid-Session', () => {
 
     // Spec 1: Valida el cambio de ciudad mid-session desde el propio catálogo,

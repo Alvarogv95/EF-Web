@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el comportamiento funcional del endpoint de login.
+// Validaciones clave:
+// 1) Respuesta esperada con credenciales validas.
+// 2) Manejo correcto de errores con credenciales invalidas o incompletas.
+
 function resolveApiUrl(path, explicitUrl) {
   if (explicitUrl) {
     return explicitUrl;

@@ -23,6 +23,12 @@
  */
 const { test, expect } = require('@playwright/test');
 
+// Objetivo:
+// Validar el endpoint de LADA/telefonia por ubicacion.
+// Validaciones clave:
+// 1) Respuesta exitosa y estructura esperada.
+// 2) Codigos LADA coherentes con estado/ciudad solicitados.
+
 const ENDPOINT = '/api/lada';
 
 let ladaBody = null;

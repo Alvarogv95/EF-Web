@@ -1,6 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
 
+// Objetivo:
+// Validar el flujo de forgot password en smoke para el modulo de auth.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 // Email registrado en el sistema QA — debe existir para que el envío no falle.
 const REGISTERED_EMAIL = process.env.EF_USER || 'enviafloresQA@mailinator.com';
 // Email garantizado como no registrado — formato válido pero dominio/usuario inexistente.

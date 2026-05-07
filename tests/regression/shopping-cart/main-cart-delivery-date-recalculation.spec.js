@@ -4,6 +4,12 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 const { MainCart } = require('../../../pages/main.cart');
 const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 
+// Objetivo:
+// Validar el flujo de main cart delivery date recalculation en regression para el modulo de shopping-cart.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 const DELIVERY_DATE_PLACEHOLDER = /^Fecha de entrega$/i;
 
 function isRelevantAvailabilityUrl(url) {

@@ -2,6 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { Search } = require('../../../pages/components/search');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
+// Objetivo:
+// Validar el flujo de search direct routes en smoke para el modulo de catalog.
+// Validaciones clave:
+// 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
+// 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
 const VALID_SEARCH_TERM = 'rosas';
 const NO_RESULTS_TERM = 'xkzq9999noexistesmoke';
 const DEFAULT_STATE = 'Nuevo León';
