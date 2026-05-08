@@ -38,6 +38,9 @@ class SecondaryCart {
 
     // Si hay más inputs numéricos en página, amarra al contenedor
     this.productSpinner = this.container.locator('input[inputmode="numeric"]');
+    this.productQuantityContainer = this.container.locator('.quantity-input-field-container').first();
+    this.productDecreaseButton = this.productQuantityContainer.getByRole('button').filter({ hasText: '-' }).first();
+    this.productIncreaseButton = this.productQuantityContainer.getByRole('button').filter({ hasText: '+' }).first();
 
     // Order summary
     this.productQuantityValue = this.container
@@ -226,6 +229,95 @@ class SecondaryCart {
 
   async validateGoToCartButton() {
     await expect(this.productGoToCartButton, 'The button "Go to cart" is not visible').toBeVisible({ timeout: 15000 });
+  }
+
+  async resolveQuantityButton(type) {
+    const textButton = type === 'increase' ? this.productIncreaseButton : this.productDecreaseButton;
+
+    if (await textButton.isVisible().catch(() => false)) {
+      return textButton;
+    }
+
+    const fallbackButtons = this.productQuantityContainer.getByRole('button');
+    return type === 'increase' ? fallbackButtons.last() : fallbackButtons.first();
+  }
+
+  async getProductQuantity() {
+    const spinner = this.productSpinner.first();
+    await expect(spinner, 'The product quantity input in the secondary cart is not visible').toBeVisible({ timeout: 10000 });
+
+    const value = Number(await spinner.inputValue());
+    expect(Number.isFinite(value), 'The product quantity input should contain a numeric value').toBe(true);
+
+    return value;
+  }
+
+  async getOrderSummaryTotal() {
+    const parseTotal = async () => {
+      const containerText = await this.container
+        .evaluate((element) => element.innerText || '')
+        .catch(() => '');
+      const summarySection = containerText.split(/Resumen del pedido/i)[1] || '';
+      const totalSection = summarySection.split(/Ir al carrito|Seguir explorando|Complementa tu regalo/i)[0] || summarySection;
+      const currencyMatches = Array.from(totalSection.matchAll(/\$\s*([0-9][0-9\s.,]*)/g));
+      const rawAmount = currencyMatches.at(-1)?.[1] || '';
+      const digits = rawAmount.replace(/[^0-9]/g, '');
+
+      if (!digits) {
+        return null;
+      }
+
+      const normalized = digits.length > 3 && digits.endsWith('00')
+        ? digits.slice(0, -2)
+        : digits;
+
+      return Number(normalized);
+    };
+
+    await expect
+      .poll(parseTotal, {
+        message: 'The secondary cart order summary total is not available yet',
+        timeout: 10000,
+      })
+      .not.toBeNull();
+
+    return await parseTotal();
+  }
+
+  async increaseQuantity() {
+    const initialQuantity = await this.getProductQuantity();
+    const increaseButton = await this.resolveQuantityButton('increase');
+
+    await expect(increaseButton, 'The increase quantity button in the secondary cart is not visible').toBeVisible({ timeout: 10000 });
+    await expect(increaseButton, 'The increase quantity button in the secondary cart is not enabled').toBeEnabled({ timeout: 10000 });
+    await increaseButton.click({ timeout: 5000 }).catch(async () => {
+      await increaseButton.click({ force: true, timeout: 5000 });
+    });
+
+    await expect
+      .poll(() => this.getProductQuantity(), {
+        message: 'Secondary cart quantity should increase after clicking "+"',
+        timeout: 20000,
+      })
+      .toBe(initialQuantity + 1);
+  }
+
+  async decreaseQuantity() {
+    const initialQuantity = await this.getProductQuantity();
+    const decreaseButton = await this.resolveQuantityButton('decrease');
+
+    await expect(decreaseButton, 'The decrease quantity button in the secondary cart is not visible').toBeVisible({ timeout: 10000 });
+    await expect(decreaseButton, 'The decrease quantity button in the secondary cart is not enabled').toBeEnabled({ timeout: 10000 });
+    await decreaseButton.click({ timeout: 5000 }).catch(async () => {
+      await decreaseButton.click({ force: true, timeout: 5000 });
+    });
+
+    await expect
+      .poll(() => this.getProductQuantity(), {
+        message: 'Secondary cart quantity should decrease after clicking "-"',
+        timeout: 20000,
+      })
+      .toBe(initialQuantity - 1);
   }
 
   async deleteProduct() {
