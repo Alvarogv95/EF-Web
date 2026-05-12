@@ -16,6 +16,7 @@ const { test, expect } = require('@playwright/test');
  * - /clients/remote-transaction/:code
  * - /clrt/:code (short redirect)
  * - /encuestaservicio/:id
+ * - /cx/:operatorId/:token
  *
  * Criterio:
  * - nunca 5xx/502 hard failure
@@ -37,6 +38,10 @@ const TOKENIZED_ROUTES = [
   {
     label: 'encuestaservicio synthetic id',
     pathBuilder: () => `/encuestaservicio/${Date.now()}`,
+  },
+  {
+    label: 'cx operator synthetic token',
+    pathBuilder: () => `/cx/${Date.now()}/invalid-token-${Date.now()}`,
   },
 ];
 
