@@ -22,8 +22,14 @@ const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../pages/login.page');
 const { OrdersPage } = require('../../pages/orders.page');
 
+const RUN_UTILITIES = process.env.RUN_UTILITIES === 'true';
+
 test('@utility cancel all active orders', async ({ page }) => {
     test.setTimeout(300000); // 5 min — large order history can take time
+    test.skip(
+        !RUN_UTILITIES,
+        'Utility skipped by default. Run with RUN_UTILITIES=true when you explicitly need to cancel orders.'
+    );
 
     const email = process.env.EF_USER;
     const password = process.env.EF_PASS;
@@ -55,15 +61,22 @@ test('@utility cancel all active orders', async ({ page }) => {
         console.log('\n   ── Cancellation Summary ──────────────────');
         console.log(`   Total pages          : ${summary.totalPages}`);
         console.log(`   Total orders found   : ${summary.totalOrders}`);
+        console.log(`   Active orders found  : ${summary.activeOrders}`);
         console.log(`   Cancelled            : ${summary.cancelled}`);
         console.log(`   Skipped (status)     : ${summary.skippedByStatus}`);
-        console.log(`   Skipped (no btn)     : ${summary.skippedNoCancelBtn}`);
+        console.log(`   Active without btn   : ${summary.skippedNoCancelBtn}`);
         console.log(`   Failed               : ${summary.failed}`);
+        if (summary.activeOrders === 0) {
+            console.log('   No active orders found — nothing to cancel.');
+        }
+        if (summary.failedOrders?.length) {
+            console.log(`   Failed orders        : ${summary.failedOrders.join(', ')}`);
+        }
         console.log('   ──────────────────────────────────────────\n');
 
         expect(
             summary.failed,
-            `${summary.failed} order(s) had a cancel button but cancellation did not complete`
+            `${summary.failed} active order(s) could not be cancelled: ${(summary.failedOrders || []).join(', ')}`
         ).toBe(0);
     });
 });

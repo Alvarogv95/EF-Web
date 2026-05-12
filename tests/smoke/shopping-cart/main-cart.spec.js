@@ -10,12 +10,22 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 // 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
 
-test.describe.configure({ timeout: 90000 });
+test.describe.configure({ timeout: 90000, mode: 'serial' });
 
 async function openCatalog(page) {
     await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle').catch(() => {});
 }
+
+test.beforeEach(async ({ page }) => {
+    const mainCart = new MainCart(page);
+
+    // El carrito de invitado puede conservar productos entre corridas o workers.
+    // Limpiarlo al inicio evita que las validaciones dependan de residuos previos.
+    await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.waitForLoadState('domcontentloaded', { timeout: 5000 }).catch(() => {});
+    await mainCart.clearCartIfPresent().catch(() => {});
+});
 
 test('@smoke should display main cart with product, delivery info and order summary', async ({ page, browserName }) => {
     test.skip(browserName === 'firefox', 'Main cart smoke is currently unstable on firefox due to intermittent PDP/cart setup closures.');

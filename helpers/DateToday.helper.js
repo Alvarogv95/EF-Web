@@ -245,14 +245,14 @@ async function SelectDate(page) {
                 continue;
             }
 
-            await waitForDeliveryDateButtonReady(dateButton, 10000);
+            await waitForDeliveryDateButtonReady(dateButton, 5000);
             await dateButton.scrollIntoViewIfNeeded().catch(() => {});
             await dateButton.click({ timeout: 5000 }).catch(async () => {
                 await dateButton.click({ force: true, timeout: 5000 }).catch(async () => {
                     await dateButton.press('Enter').catch(() => {});
                 });
             });
-            await dateDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+            await dateDialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
 
             if (!(await dateDialog.isVisible().catch(() => false))) {
                 const dateOverlay = getDeliveryDateOverlay(page);
@@ -345,7 +345,7 @@ async function SelectDate(page) {
         if (!isInlineSelector) {
             await expect
                 .poll(async () => hasAnySelectedDeliveryDate(page), {
-                    timeout: 8000,
+                    timeout: 4000,
                 })
                 .toBeTruthy()
                 .catch(() => {});

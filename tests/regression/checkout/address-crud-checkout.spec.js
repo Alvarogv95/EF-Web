@@ -324,7 +324,7 @@ test('@regression checkout address CRUD contract from shipping step', async ({ p
         lastSelectionError = String(error?.message || error);
       }
 
-      await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => {});
       await home.dismissAppBannerIfPresent();
       await home.dismissNotificationsIfPresent();
       if (attempt === 2 && !listingOpened && !lastSelectionError) {

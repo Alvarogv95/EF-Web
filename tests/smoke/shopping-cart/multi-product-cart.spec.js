@@ -27,6 +27,8 @@ async function openMainCart(page) {
 }
 
 test.describe('Multi-product Cart', () => {
+    test.describe.configure({ timeout: 150000, mode: 'serial' });
+
     test.beforeEach(async ({ page, browserName }, testInfo) => {
         testInfo.skip(browserName === 'firefox', 'Multi-product cart smoke is currently unstable on firefox (browser/context closes during PDP/cart transitions).');
         const mainCart = new MainCart(page);
@@ -41,7 +43,7 @@ test.describe('Multi-product Cart', () => {
     // y valida que ambos aparezcan como filas independientes con nombre, imagen,
     // precio y controles de cantidad visibles.
     test('@smoke should display two different products in the main cart', async ({ page }) => {
-        test.setTimeout(90000);
+        test.setTimeout(150000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
 
@@ -132,7 +134,7 @@ test.describe('Multi-product Cart', () => {
     // Spec 2: Agrega 2 productos, valida que la suma de los precios unitarios
     // individuales coincida con el subtotal del resumen de pedido.
     test('@smoke subtotal should equal sum of individual product prices', async ({ page }) => {
-        test.setTimeout(90000);
+        test.setTimeout(150000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
 
@@ -191,7 +193,7 @@ test.describe('Multi-product Cart', () => {
     // se actualice correctamente mostrando solo 1 producto con su precio
     // reflejado en el subtotal.
     test('@smoke removing one product should update cart correctly', async ({ page }) => {
-        test.setTimeout(90000);
+        test.setTimeout(150000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
 

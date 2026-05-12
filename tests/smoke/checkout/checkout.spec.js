@@ -13,9 +13,9 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
 
 test('@smoke should render checkout UI correctly', async ({ page, browserName }) => {
-    // This flow includes login + cart clear + product add + checkout navigation.
-    // The fallback direct /checkout navigation also needs time, so we use a higher timeout.
-    test.setTimeout(90000);
+    // El flujo incluye login, limpieza de carrito, alta de producto y navegacion a checkout.
+    // En suite completa el sitio puede tardar mas por carga, por eso damos margen extra.
+    test.setTimeout(120000);
     test.skip(browserName !== 'chromium', 'Checkout smoke is currently stabilized on chromium only.');
     const email = process.env.EF_USER;
     const password = process.env.EF_PASS;
@@ -41,7 +41,7 @@ test('@smoke should render checkout UI correctly', async ({ page, browserName })
     await test.step('Clear any leftover cart items from previous runs', async () => {
         await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-        await mainCart.clearCartIfPresent();
+        await mainCart.clearCartIfPresent(10, { strict: true });
         console.log('Cart cleared.\n');
     });
 

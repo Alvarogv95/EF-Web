@@ -333,7 +333,7 @@ class HomePage {
     const expectedState = normalizeLocatorText(state);
     const expectedCity = normalizeLocatorText(city);
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 1; attempt++) {
       const activeStateInput = await this.getActiveStateInput();
       const activeCityInput = await this.getActiveCityInput();
       const currentState = normalizeLocatorText(await this.getSelectedComboboxValue(activeStateInput));
@@ -371,12 +371,12 @@ class HomePage {
   }
 
   async ensureHomeDeliverySelectorReady() {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       await this.dismissAppBannerIfPresent();
       await this.dismissNotificationsIfPresent();
 
       const selectorReady = await expect
-        .poll(async () => this.hasInteractableDeliverySelector(), { timeout: 15000 })
+        .poll(async () => this.hasInteractableDeliverySelector(), { timeout: 8000 })
         .toBe(true)
         .then(() => true)
         .catch(() => false);
@@ -385,15 +385,16 @@ class HomePage {
         return;
       }
 
-      await this.page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
-      await this.page.waitForLoadState('networkidle').catch(() => {});
+      // Cap the reload to 8s so that 3 failed inner attempts stay well within budget.
+      await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => {});
+      await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
     }
 
     throw new Error('The home delivery selector never became ready after retries.');
   }
 
   async goto() {
-    await this.page.goto('/', { waitUntil: 'domcontentloaded' });
+    await this.page.goto('/', { waitUntil: 'domcontentloaded', timeout: 20000 });
     await this.waitForStorefrontSettled(4000);
     await this.ensureHomeDeliverySelectorReady();
   }
@@ -414,36 +415,31 @@ class HomePage {
   async selectEstado(nombreEstado) {
     const expectedState = normalizeLocatorText(nombreEstado);
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const stateInput = await this.getVisibleHomeInputByTestId(t.delivery.state);
-      await expect(stateInput, 'The "Estado" combobox is not visible in home.').toBeVisible({ timeout: 15000 });
-      await this.waitForComboboxInteractable(stateInput, 'Estado', 15000);
+    // Single attempt — caller (selectLocation / completeDeliverySelection outer loop) retries.
+    const stateInput = await this.getVisibleHomeInputByTestId(t.delivery.state);
+    await expect(stateInput, 'The "Estado" combobox is not visible in home.').toBeVisible({ timeout: 5000 });
+    await this.waitForComboboxInteractable(stateInput, 'Estado', 5000);
 
-      const selectedBeforeAttempt = normalizeLocatorText(await this.getSelectedComboboxValue(stateInput));
-      if (selectedBeforeAttempt.includes(expectedState)) {
-        return;
-      }
+    const selectedBeforeAttempt = normalizeLocatorText(await this.getSelectedComboboxValue(stateInput));
+    if (selectedBeforeAttempt.includes(expectedState)) {
+      return;
+    }
 
-      await stateInput.scrollIntoViewIfNeeded().catch(() => {});
-      await stateInput.click({ force: true, timeout: 3000 }).catch(() => {});
-      await this.fillComboboxValue(stateInput, nombreEstado);
-      await this.page.waitForTimeout(500).catch(() => {});
-      await this.page.keyboard.press('ArrowDown').catch(() => {});
-      await this.page.keyboard.press('Enter').catch(() => {});
+    await stateInput.scrollIntoViewIfNeeded().catch(() => {});
+    await stateInput.click({ force: true, timeout: 3000 }).catch(() => {});
+    await this.fillComboboxValue(stateInput, nombreEstado);
+    await this.page.waitForTimeout(500).catch(() => {});
+    await this.page.keyboard.press('ArrowDown').catch(() => {});
+    await this.page.keyboard.press('Enter').catch(() => {});
 
-      await this.page.waitForTimeout(500).catch(() => {});
-      await this.page.keyboard.press('Escape').catch(() => {});
-      await this.page.keyboard.press('Tab').catch(() => {});
-      await this.waitForStorefrontSettled(3000);
+    await this.page.waitForTimeout(500).catch(() => {});
+    await this.page.keyboard.press('Escape').catch(() => {});
+    await this.page.keyboard.press('Tab').catch(() => {});
+    await this.waitForStorefrontSettled(1500);
 
-      const selectedState = normalizeLocatorText(await this.getSelectedComboboxValue(stateInput));
-      if (selectedState.includes(expectedState)) {
-        return;
-      }
-
-      if (attempt < 2) {
-        await this.page.waitForTimeout(600).catch(() => {});
-      }
+    const selectedState = normalizeLocatorText(await this.getSelectedComboboxValue(stateInput));
+    if (selectedState.includes(expectedState)) {
+      return;
     }
 
     throw new Error('The selected state did not persist in the home delivery selector.');
@@ -452,11 +448,11 @@ class HomePage {
   async selectCiudad(nombreCiudad) {
     const expectedCity = normalizeLocatorText(nombreCiudad);
 
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       const cityInput = await this.getVisibleHomeInputByTestId(t.delivery.city);
-      await expect(cityInput, 'The "Ciudad" combobox is not visible in home.').toBeVisible({ timeout: 15000 });
+      await expect(cityInput, 'The "Ciudad" combobox is not visible in home.').toBeVisible({ timeout: 8000 });
 
-      await this.waitForComboboxInteractable(cityInput, 'Ciudad', 15000);
+      await this.waitForComboboxInteractable(cityInput, 'Ciudad', 8000);
 
       const selectedBeforeAttempt = normalizeLocatorText(await this.getSelectedComboboxValue(cityInput));
       if (selectedBeforeAttempt.includes(expectedCity)) {
@@ -531,12 +527,12 @@ class HomePage {
 
   async selectDeliveryDate() {
     const deliveryDateButton = await this.getActiveDeliveryDateButton();
-    await expect(deliveryDateButton, 'The delivery date selector is not visible in home').toBeVisible({ timeout: 15000 });
-    await expect(deliveryDateButton, 'The delivery date selector is not enabled in home').toBeEnabled({ timeout: 15000 });
+    await expect(deliveryDateButton, 'The delivery date selector is not visible in home').toBeVisible({ timeout: 8000 });
+    await expect(deliveryDateButton, 'The delivery date selector is not enabled in home').toBeEnabled({ timeout: 8000 });
 
-    if (this.lastSelectedState && this.lastSelectedCity) {
-      await this.ensureLocationSelectionPersisted(this.lastSelectedState, this.lastSelectedCity);
-    }
+    // Note: ensureLocationSelectionPersisted intentionally removed here — it was being called
+    // up to 4 times total (pre-loop + each failed iteration), causing 30-128s budget overruns.
+    // The caller (selectLocation) already runs ensureLocationSelectionPersisted once, which is enough.
 
     for (let attempt = 0; attempt < 3; attempt++) {
       const selectedBeforeAttempt = await this.getSelectedDeliveryDateText();
@@ -558,10 +554,6 @@ class HomePage {
         ).toBeTruthy();
         expect(selectedDeliveryDateText).not.toMatch(DELIVERY_DATE_PLACEHOLDER);
         return;
-      }
-
-      if (this.lastSelectedState && this.lastSelectedCity) {
-        await this.ensureLocationSelectionPersisted(this.lastSelectedState, this.lastSelectedCity).catch(() => {});
       }
 
       await this.page.keyboard.press('Escape').catch(() => {});
@@ -654,7 +646,7 @@ class HomePage {
         }
       }
 
-      await this.page.waitForLoadState('networkidle').catch(() => {});
+      await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
       if (this.page.url().includes(expectedCategoryPath)) {
         return true;
       }
@@ -697,7 +689,7 @@ class HomePage {
 
     await categoryLink.click();
     await this.page.waitForLoadState('domcontentloaded').catch(() => {});
-    await this.page.waitForLoadState('networkidle').catch(() => {});
+    await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 
     if (!this.page.url().includes(expectedCategoryPath)) {
       const defaultTargetOpened = await this.navigateToCategoryTarget(expectedUrl.toString(), expectedCategoryPath);
@@ -722,10 +714,10 @@ class HomePage {
   async clickViewGifts() {
     const initialUrl = this.page.url();
 
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 1; attempt++) {
       const viewGiftsButton = await this.getViewGiftsButton();
-      await expect(viewGiftsButton, 'The "Ver regalos" button is not visible').toBeVisible({ timeout: 15000 });
-      await expect(viewGiftsButton, 'The "Ver regalos" button is not enabled').toBeEnabled({ timeout: 15000 });
+      await expect(viewGiftsButton, 'The "Ver regalos" button is not visible').toBeVisible({ timeout: 5000 });
+      await expect(viewGiftsButton, 'The "Ver regalos" button is not enabled').toBeEnabled({ timeout: 5000 });
       await viewGiftsButton.scrollIntoViewIfNeeded().catch(() => {});
 
       const clickedNormally = await viewGiftsButton.click({ timeout: 5000 }).then(() => true).catch(() => false);
@@ -765,7 +757,7 @@ class HomePage {
         return;
       }
 
-      await this.page.waitForLoadState('networkidle').catch(() => {});
+      await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
       await this.page.waitForTimeout(500);
     }
 

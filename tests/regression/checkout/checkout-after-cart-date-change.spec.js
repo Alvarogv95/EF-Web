@@ -84,6 +84,18 @@ async function resolvePhoneInput(page, checkout) {
   return checkout.phoneInput;
 }
 
+async function isPaymentStepActive(checkout) {
+  return await checkout.completePurchaseButton.isVisible().catch(() => false)
+    || await checkout.oxxoPaymentButton.isVisible().catch(() => false)
+    || await checkout.oxxoPaymentRadio.isVisible().catch(() => false);
+}
+
+async function isDedicationStepActive(checkout) {
+  const messageVisible = await checkout.messageTextarea.isVisible().catch(() => false);
+  const signatureVisible = await checkout.signatureInput.isVisible().catch(() => false);
+  return messageVisible || signatureVisible;
+}
+
 // Objetivo:
 // Validar que cambiar fecha de entrega en carrito NO rompa el flujo comercial.
 // Después del cambio de fecha, el usuario debe poder llegar hasta "Completa el pago" y seleccionar OXXO.
@@ -218,68 +230,28 @@ test('@regression checkout should remain stable after cart delivery date change'
   });
 
   await test.step('continue to schedule and then dedication', async () => {
-    await clickVisibleNextButton(page);
+    const scheduleStepOpened = await checkout.openScheduleStep();
+    expect(
+      scheduleStepOpened,
+      'Checkout should open the schedule step before selecting a delivery window'
+    ).toBeTruthy();
 
-    const shippingCostLoader = page.getByText(/Calculando el costo de env[ií]o/i).first();
-    await shippingCostLoader.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+    // El helper de checkout toma el primer horario disponible y, si no avanza,
+    // intenta con el siguiente horario visible sin depender de horas hardcodeadas.
+    await checkout.selectScheduleAndContinue();
 
-    let dedicationStepOpened = false;
-    const scheduleCandidates = [
-      page.getByText(/12:00\s*PM\s*-\s*5:00\s*PM/i).first(),
-      page.getByText(/4:00\s*PM\s*-\s*9:00\s*PM/i).first(),
-      page.getByText(/(?:8:00|9:00)\s*AM\s*-\s*1:00\s*PM/i).first(),
-      page
-        .locator('[role="radio"], label, button, .v-selection-control, .cursor-pointer, [class*="cursor-pointer"]')
-        .filter({ hasText: /\d{1,2}:\d{2}\s?(?:AM|PM)\s*-\s*\d{1,2}:\d{2}\s?(?:AM|PM)/i })
-        .first(),
-    ];
-
-    for (let attempt = 0; attempt < 6; attempt++) {
-      await shippingCostLoader.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
-
-      let selectedScheduleLocator = null;
-      for (const candidate of scheduleCandidates) {
-        if (await candidate.isVisible().catch(() => false)) {
-          selectedScheduleLocator = candidate;
-          break;
-        }
-      }
-
-      if (!selectedScheduleLocator) {
-        await clickVisibleNextButton(page);
-        await page.waitForTimeout(1200);
-        continue;
-      }
-
-      await clickSafe(selectedScheduleLocator);
-      await page.waitForTimeout(500);
-      await clickVisibleNextButton(page);
-
-      dedicationStepOpened = await expect
-        .poll(
-          async () => {
-            const messageVisible = await checkout.messageTextarea.isVisible().catch(() => false);
-            const signatureVisible = await checkout.signatureInput.isVisible().catch(() => false);
-            const dedicationTitleVisible = await checkout.addMessage.isVisible().catch(() => false);
-            return messageVisible || signatureVisible || dedicationTitleVisible;
-          },
-          { timeout: 7000, message: 'Checkout should open dedication step after selecting schedule' }
-        )
-        .toBeTruthy()
-        .then(() => true)
-        .catch(() => false);
-
-      if (dedicationStepOpened) {
-        break;
-      }
-
-      await page.waitForTimeout(1200);
-    }
-
-    expect(dedicationStepOpened, 'Dedication step should be reachable after schedule selection').toBeTruthy();
+    const dedicationStepOpened = await isDedicationStepActive(checkout) || await isPaymentStepActive(checkout);
+    expect(dedicationStepOpened, 'Dedication or payment step should be reachable after schedule selection').toBeTruthy();
   });
 
   await test.step('continue to payment and validate OXXO is selectable', async () => {
+    if (await isPaymentStepActive(checkout)) {
+      await checkout.selectOxxoPayment();
+      await expect(checkout.completePurchaseButton).toBeVisible({ timeout: 10000 });
+      await expect(checkout.completePurchaseButton).toBeEnabled({ timeout: 10000 });
+      return;
+    }
+
     await expect(checkout.messageTextarea).toBeVisible({ timeout: 10000 });
     await expect(checkout.signatureInput).toBeVisible({ timeout: 10000 });
 

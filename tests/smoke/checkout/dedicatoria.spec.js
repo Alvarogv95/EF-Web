@@ -3,6 +3,7 @@ const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
 const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { MainCart } = require('../../../pages/main.cart');
 const { Checkout } = require('../../../pages/checkout');
+const { LoginPage } = require('../../../pages/login.page');
 const { catalogPath } = require('../../../helpers/routes.helper');
 
 // Objetivo:
@@ -22,6 +23,24 @@ async function addProductAndOpenCart(page) {
     await secondaryCart.goToCart();
     await page.waitForLoadState('domcontentloaded').catch(() => {});
     await expect(page, 'Should land on /shoppingcart after going to cart').toHaveURL(/shoppingcart/, { timeout: 15000 });
+}
+
+// Helper local: inicia sesión y limpia el carrito para que el flujo autenticado
+// de checkout/dedicatoria no dependa de residuos de corridas anteriores.
+async function loginAndClearCart(page) {
+    const email = process.env.EF_USER;
+    const password = process.env.EF_PASS;
+    test.skip(!email || !password, 'Set EF_USER and EF_PASS to run authenticated dedicatoria checkout flow.');
+
+    const loginPage = new LoginPage(page);
+    const mainCart = new MainCart(page);
+
+    await loginPage.login(email, password);
+    await expect(page.getByTestId('user-menu-activator')).toContainText(/hola/i, { timeout: 15000 });
+
+    await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    await mainCart.clearCartIfPresent().catch(() => {});
 }
 
 test.describe('Dedicatoria — Flujo desde el Carrito', () => {
@@ -100,6 +119,11 @@ test.describe('Dedicatoria — Flujo desde el Carrito', () => {
         const mainCart = new MainCart(page);
         const checkout = new Checkout(page);
         let checkoutReachable = false;
+
+        await test.step('login and clear cart before dedicatoria checkout flow', async () => {
+            await loginAndClearCart(page);
+            console.log('   ✅ Sesión iniciada y carrito limpio para validar dedicatoria');
+        });
 
         await test.step('navigate to catalog and add product to cart', async () => {
             await addProductAndOpenCart(page);

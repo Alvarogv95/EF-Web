@@ -82,6 +82,28 @@ async function getCartBadgeCount(page) {
     return badgeText ? Number(badgeText) : 0;
 }
 
+async function getProductCardPrice(productCard) {
+    const priceContainer = productCard
+        .locator('.currency__container.title-xs-semibold, .currency__container:not(.text-decoration-line-through)')
+        .first();
+    const integerParts = await priceContainer
+        .locator('.currency__integer')
+        .allTextContents()
+        .catch(() => []);
+
+    const normalizedParts = integerParts
+        .map((part) => part.replace(/\s+/g, '').replace(/[^0-9]/g, ''))
+        .filter(Boolean);
+
+    // La UI puede renderizar $1,020.00 como ["1", "020"].
+    // Unimos las partes para usar el precio real como referencia del carrito.
+    if (normalizedParts.length > 1 && normalizedParts[normalizedParts.length - 1].length <= 2) {
+        normalizedParts.pop();
+    }
+
+    return normalizedParts.join('') || null;
+}
+
 async function waitForCartUpdateSignal(page, previousBadgeCount, productIndex) {
     const overlay = page
         .locator('.v-overlay__content:visible')
@@ -239,7 +261,7 @@ async function addProductToCart(page, index) {
             const productCard = page.locator('article').nth(index);
             const previousBadgeCount = await getCartBadgeCount(page);
             const productName = ((await productCard.locator('p, h2, h3, h4').first().textContent().catch(() => '')) || '').trim() || null;
-            const productPrice = ((await productCard.locator('.currency__integer').first().textContent().catch(() => '')) || '').trim() || null;
+            const productPrice = await getProductCardPrice(productCard);
 
             await productCard.scrollIntoViewIfNeeded().catch(() => {});
 

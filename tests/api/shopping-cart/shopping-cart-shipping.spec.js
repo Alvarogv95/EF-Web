@@ -42,6 +42,12 @@ let storeId = 1;
 let cityId = 15696; // Monterrey fallback
 let suiteLock = null;
 
+async function clearDeliveryDate() {
+    return sharedPage.request.put('/api/shopping-cart/shipping', {
+        data: { date: null, location: { storeId, cityId } },
+    });
+}
+
 test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shipping', () => {
 
     test.beforeAll(async ({ browser }) => {
@@ -86,16 +92,29 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
     });
 
     test('SS01 - PUT with date=null (clear delivery date) returns 204', async () => {
-        const res = await sharedPage.request.put('/api/shopping-cart/shipping', {
-            data: { date: null, location: { storeId, cityId } },
-        });
+        const res = await clearDeliveryDate();
         expect(res.status(), 'PUT with date=null should return 204 No Content').toBe(204);
     });
 
     test('SS02 - after PUT date=null, cart delivery_data.date is null', async () => {
-        const cartRes = await sharedPage.request.get('/api/shopping-cart');
-        expect(cartRes.status()).toBe(200);
-        const cart = await cartRes.json();
+        // Este caso se vuelve autosuficiente: limpia la fecha antes de validar
+        // para no depender de SS01 ni de como haya quedado el carrito en QA.
+        const clearRes = await clearDeliveryDate();
+        expect(clearRes.status(), 'PUT with date=null should return 204 before validating the cart').toBe(204);
+
+        // El GET puede tardar un poco en reflejar el cambio; esperamos hasta que
+        // el contrato del carrito confirme que la fecha quedo en null.
+        let cart;
+        await expect.poll(async () => {
+            const cartRes = await sharedPage.request.get('/api/shopping-cart');
+            expect(cartRes.status()).toBe(200);
+            cart = await cartRes.json();
+            return cart.delivery_data?.date ?? null;
+        }, {
+            message: 'delivery_data.date should be null after clearing',
+            timeout: 5000,
+            intervals: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500],
+        }).toBeNull();
 
         expect(cart, 'Cart should have "delivery_data"').toHaveProperty('delivery_data');
         expect(

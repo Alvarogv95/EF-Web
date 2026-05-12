@@ -61,13 +61,14 @@ async function selectComboOption(page, comboLocator, optionPattern) {
   const option = page.getByRole('option', { name: optionPattern }).first()
     .or(page.locator('.v-overlay__content:visible .v-list-item').filter({ hasText: optionPattern }).first());
 
-  if (await option.isVisible().catch(() => false)) {
+  // Los combos dependientes pueden tardar en poblar opciones despues de elegir estado.
+  // Esperamos la opcion exacta para no seleccionar una ciudad equivocada con teclado.
+  if (await option.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) {
     await clickSafe(option);
     return;
   }
 
-  await page.keyboard.press('ArrowDown').catch(() => {});
-  await page.keyboard.press('Enter').catch(() => {});
+  throw new Error(`No se encontro una opcion visible para el combo: ${optionPattern}`);
 }
 
 async function selectFirstComboOption(page, comboLocator) {
@@ -109,6 +110,11 @@ async function fillAddressForm(page, { recipientName, recipientPhone }) {
 }
 
 async function submitAddressForm(page) {
+  const addressSaveResponse = page.waitForResponse(
+    response => response.url().includes('/api/customer/address') && response.request().method() !== 'GET',
+    { timeout: 15000 }
+  ).catch(() => null);
+
   const continueButton = page.getByRole('button', { name: /^Continuar$/i }).first();
   await expect(continueButton, 'Continue button should be visible after filling address form').toBeVisible({
     timeout: 10000,
@@ -117,6 +123,7 @@ async function submitAddressForm(page) {
     timeout: 10000,
   });
   await clickSafe(continueButton);
+  return { addressSaveResponse };
 }
 
 async function confirmAddressIfPrompted(page) {
@@ -139,10 +146,21 @@ async function waitForAddressInList(page, recipientName) {
   await expect
     .poll(async () => {
       await confirmAddressIfPrompted(page);
+
+      if (!/\/clients\/address/.test(page.url())) {
+        await gotoPath(page, '/clients/address').catch(() => {});
+      }
+
+      if (await recipientCard.isVisible().catch(() => false)) {
+        return true;
+      }
+
+      await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
       return recipientCard.isVisible().catch(() => false);
     }, {
       message: 'Created address should appear in the clients address list',
-      timeout: 30000,
+      timeout: 45000,
     })
     .toBe(true);
 
@@ -215,8 +233,12 @@ test.describe('Clients Address Management', () => {
 
     await test.step('guardar direccion y confirmar si aparece validacion de direccion', async () => {
       // Algunos ambientes muestran una confirmacion de direccion antes de persistirla.
-      await submitAddressForm(page);
+      const { addressSaveResponse } = await submitAddressForm(page);
       await confirmAddressIfPrompted(page);
+      const saveResponse = await addressSaveResponse;
+      if (saveResponse) {
+        expect(saveResponse.status(), 'Address save request should not return server/client error').toBeLessThan(400);
+      }
     });
 
     await test.step('validar que la direccion creada aparece en la lista', async () => {

@@ -9,7 +9,7 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 // Validar persistencia de carrito para usuario autenticado.
 // Validaciones clave:
 // 1) El producto agregado persiste despues de recargar /shoppingcart.
-// 2) Nombre y total se mantienen consistentes tras reload.
+// 2) Nombre y subtotal se mantienen consistentes tras reload.
 // 3) El producto sigue presente despues de logout + login.
 test('@smoke should keep cart product after reload and re-login', async ({ page, browserName }) => {
   test.setTimeout(120000);
@@ -26,7 +26,7 @@ test('@smoke should keep cart product after reload and re-login', async ({ page,
 
   await loginPage.login(process.env.EF_USER, process.env.EF_PASS);
   await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-  await mainCart.clearCartIfPresent().catch(() => {});
+  await mainCart.clearCartIfPresent(10, { strict: true });
 
   await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
   await addFirstProductToCart(page);
@@ -35,16 +35,17 @@ test('@smoke should keep cart product after reload and re-login', async ({ page,
 
   await mainCart.validateBasicCartInfo();
   const initialProductName = await mainCart.getCartProductName();
-  const initialTotal = Number(await mainCart.getCartTotal());
+  // El total puede incorporar envio de forma asincrona; el subtotal del producto debe persistir estable.
+  const initialSubtotal = Number(await mainCart.getCartSubtotal());
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await mainCart.validateBasicCartInfo();
 
   const productNameAfterReload = await mainCart.getCartProductName();
-  const totalAfterReload = Number(await mainCart.getCartTotal());
+  const subtotalAfterReload = Number(await mainCart.getCartSubtotal());
 
   expect(productNameAfterReload, 'The cart product changed after reloading shopping cart').toContain(initialProductName);
-  expect(totalAfterReload, 'The cart total changed after reloading shopping cart').toBe(initialTotal);
+  expect(subtotalAfterReload, 'The cart subtotal changed after reloading shopping cart').toBe(initialSubtotal);
 
   await loginPage.logout();
   await loginPage.login(process.env.EF_USER, process.env.EF_PASS);

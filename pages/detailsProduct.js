@@ -17,6 +17,7 @@ class DetailsProducto {
         this.shippingGateButton = page.getByRole('button', { name: /¿A d[oó]nde quieres enviar\?/i }).first();
         this.sendToTitle = page.getByText(/^Enviar a:$/);
         this.deliveryInformation = page.getByText(/Podr[aá]s elegir el horario de entrega al pagar/i);
+        this.priceContainer = page.locator('.currency__container').first();
         this.priceInteger = page.locator('.currency__integer').first();
     }
 
@@ -123,7 +124,27 @@ class DetailsProducto {
     }
 
     async getProductPrice() {
-        return (await this.priceInteger.textContent())?.trim();
+        const integerParts = await this.priceContainer
+            .locator('.currency__integer')
+            .allTextContents()
+            .catch(() => []);
+
+        const normalizedParts = integerParts
+            .map((part) => part.replace(/\s+/g, '').replace(/[^0-9]/g, ''))
+            .filter(Boolean);
+
+        // El storefront puede separar miles y centavos en nodos distintos.
+        // Conservamos el monto entero del producto para compararlo con carrito.
+        if (normalizedParts.length > 1 && normalizedParts[normalizedParts.length - 1].length <= 2) {
+            normalizedParts.pop();
+        }
+
+        const joinedAmount = normalizedParts.join('');
+        if (joinedAmount) {
+            return joinedAmount;
+        }
+
+        return (await this.priceInteger.textContent())?.replace(/[^0-9]/g, '').trim();
     }
 }
 

@@ -4,8 +4,8 @@ const t = require('../helpers/storefront.testids');
 // Statuses that should NOT be cancelled — already terminal or pending payment.
 const NON_CANCELLABLE_STATUSES = [
     /^cancelado[s]?$/i,
-    /^pago rechazado$/i,
     /^pendiente de pago$/i,
+    /^pago rechazado$/i,
 ];
 
 function isNonCancellable(statusText) {
@@ -40,6 +40,7 @@ class OrdersPage {
         this.orderDetailShippingSectionTitle = page.getByRole('heading', { level: 2, name: /Datos de env[ií]o/i }).first();
         this.orderDetailProductsSectionTitle = page.getByRole('heading', { level: 2, name: /Tus productos/i }).first();
         this.orderDetailCloseButton = page.getByRole('button', { name: /cerrar ventana deslizante/i }).first();
+        this.orderDetailCancelButton = page.getByRole('button', { name: /^Cancelar pedido$/i }).first();
     }
 
     /**
@@ -206,21 +207,23 @@ class OrdersPage {
         await expect(this.orderCards.first()).toBeVisible({ timeout: 10000 });
     }
 
-    /**
-     * Attempts to cancel a single order card.
-     * Returns true if cancellation completed, false otherwise.
-     */
-    async cancelOrder(orderCard, label) {
-        const cancelBtn = orderCard
-            .getByRole('button', { name: /cancelar/i })
-            .first();
-
-        const cancelBtnVisible = await cancelBtn.isVisible().catch(() => false);
-
-        if (!cancelBtnVisible) {
-            return false;
+    async closeOrderDetailIfOpen() {
+        if (await this.orderDetailCloseButton.isVisible().catch(() => false)) {
+            await this.orderDetailCloseButton.click({ timeout: 5000 }).catch(async () => {
+                await this.orderDetailCloseButton.click({ force: true, timeout: 5000 }).catch(() => {});
+            });
+            await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+            await this.page.waitForTimeout(300);
+            return;
         }
 
+        if (/\/clients\/orders\/[^/?#]+/i.test(this.page.url())) {
+            await this.page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {});
+            await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+        }
+    }
+
+    async completeCancellationFromButton(cancelBtn, label) {
         await cancelBtn.scrollIntoViewIfNeeded().catch(() => {});
         await cancelBtn.click({ timeout: 5000 }).catch(async () => {
             await cancelBtn.click({ force: true, timeout: 5000 }).catch(() => {});
@@ -233,13 +236,22 @@ class OrdersPage {
             .catch(() => false);
 
         if (dialogAppeared) {
+            const cancelReasonOption = this.confirmationDialog.getByText(/Ya no lo necesito/i).first();
+            if (await cancelReasonOption.isVisible().catch(() => false)) {
+                await cancelReasonOption.click({ timeout: 5000 }).catch(async () => {
+                    await cancelReasonOption.click({ force: true, timeout: 5000 }).catch(() => {});
+                });
+            }
+
             const confirmVisible = await this.confirmCancelBtn.isVisible().catch(() => false);
             if (confirmVisible) {
                 await this.confirmCancelBtn.click({ timeout: 5000 });
                 await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+                await expect(this.confirmationDialog).toBeHidden({ timeout: 15000 }).catch(() => {});
                 console.log(`   ${label} ✅ Cancelled and confirmed.`);
                 return true;
             }
+
             await this.page.keyboard.press('Escape').catch(() => {});
             console.log(`   ${label} ⚠️ Dialog appeared but no confirm button found.`);
             return false;
@@ -249,6 +261,39 @@ class OrdersPage {
         await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
         console.log(`   ${label} ✅ Cancelled (no confirmation dialog).`);
         return true;
+    }
+
+    /**
+     * Attempts to cancel a single order card.
+     * Returns true if cancellation completed, false otherwise.
+     */
+    async cancelOrder(orderCard, label) {
+        const cancelBtn = orderCard
+            .getByRole('button', { name: /cancelar/i })
+            .first();
+
+        const cancelBtnVisible = await cancelBtn.isVisible().catch(() => false);
+
+        if (cancelBtnVisible) {
+            return await this.completeCancellationFromButton(cancelBtn, label);
+        }
+
+        const orderNumber = await this.getOrderNumber(orderCard);
+        const detailOpened = await this.openOrderDetail(orderCard, { orderNumber });
+
+        if (!detailOpened) {
+            return false;
+        }
+
+        const detailCancelVisible = await this.orderDetailCancelButton.isVisible().catch(() => false);
+        if (!detailCancelVisible) {
+            await this.closeOrderDetailIfOpen();
+            return false;
+        }
+
+        const cancelled = await this.completeCancellationFromButton(this.orderDetailCancelButton, label);
+        await this.closeOrderDetailIfOpen();
+        return cancelled;
     }
 
     /**
@@ -301,10 +346,12 @@ class OrdersPage {
         const summary = {
             totalPages: 0,
             totalOrders: 0,
+            activeOrders: 0,
             cancelled: 0,
             skippedByStatus: 0,
             skippedNoCancelBtn: 0,
             failed: 0,
+            failedOrders: [],
         };
 
         // Wait for the first order card or empty state
@@ -350,6 +397,7 @@ class OrdersPage {
                     continue;
                 }
 
+                summary.activeOrders++;
                 console.log(`   ${label} → Attempting cancel...`);
                 const result = await this.cancelOrder(card, label);
 
@@ -360,9 +408,12 @@ class OrdersPage {
                     const hasCancelBtn = await card.getByRole('button', { name: /cancelar/i }).first().isVisible().catch(() => false);
                     if (!hasCancelBtn) {
                         summary.skippedNoCancelBtn++;
-                        console.log(`   ${label} → Skipped (no cancel button)`);
+                        summary.failed++;
+                        summary.failedOrders.push(label);
+                        console.log(`   ${label} → Failed (active order without available cancel action)`);
                     } else {
                         summary.failed++;
+                        summary.failedOrders.push(label);
                         console.log(`   ${label} → Failed`);
                     }
                 }

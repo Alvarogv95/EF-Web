@@ -179,7 +179,7 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         await new MainCart(page).clearCartIfPresent();
     });
 
-    test('SC07 - authenticated cart total consistency with a product', async ({ page, browserName }) => {
+    test('SC07 - authenticated cart total conchrsistency with a product', async ({ page, browserName }) => {
         test.setTimeout(90000);
         test.skip(browserName === 'firefox', 'Authenticated cart population via UI is currently unstable on firefox.');
 

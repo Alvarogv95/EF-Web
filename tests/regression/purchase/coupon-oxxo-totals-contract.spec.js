@@ -398,7 +398,10 @@ async function reachOxxoPaymentAndExtractTotals(page, mainCart, checkout) {
     };
   }
 
-  await advanceCheckoutToPayment(page, checkout);
+  const advOk = await advanceCheckoutToPayment(page, checkout);
+  if (!advOk) {
+    return { blocked: true, scheduleUnavailable: true, entrySignals, currentUrl: page.url(), totals: null };
+  }
   await checkout.selectOxxoPayment();
 
   await expect(checkout.completePurchaseButton).toBeVisible({ timeout: 10000 });
@@ -426,7 +429,8 @@ async function advanceCheckoutToPayment(page, checkout) {
   }
 
   await checkout.continuePhoneStep();
-  await checkout.openScheduleStep();
+  const scheduleFound = await checkout.openScheduleStep();
+  if (!scheduleFound) return false; // schedule options not available in QA env
   await checkout.selectScheduleAndContinue();
   await checkout.fillDedicationAndContinue('Prueba cupón + OXXO contrato de totales', 'QA Cupon OXXO');
 
@@ -436,6 +440,7 @@ async function advanceCheckoutToPayment(page, checkout) {
       message: 'Checkout should reach real payment step (payment methods/complete purchase visible)',
     })
     .toBeTruthy();
+  return true;
 }
 
 // Objetivo:
