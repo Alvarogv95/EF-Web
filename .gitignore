@@ -144,3 +144,8 @@ vite.config.ts.timestamp-*
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Local editor and machine config
+.DS_Store
+.claude/
+.cursor/rules/
