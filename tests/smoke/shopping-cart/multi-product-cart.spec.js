@@ -165,20 +165,29 @@ test.describe('Multi-product Cart', () => {
                 .toBe(2);
             const itemCount = await cartItems.count();
 
-            let priceSum = 0;
+            let expectedSubtotal = 0;
             for (let i = 0; i < itemCount; i++) {
-                const amountLocator = cartItems.nth(i).locator('.currency__container').first();
+                const item = cartItems.nth(i);
+                const amountLocator = item.locator('.currency__container').first();
                 const integerParts = amountLocator.locator('.currency__integer');
+                const quantityInput = item.locator('input[inputmode="numeric"]').first();
                 await expect(integerParts.first(), `Product ${i + 1} price should be visible`).toBeVisible({ timeout: 10000 });
+                await expect(quantityInput, `Product ${i + 1} quantity should be visible`).toBeVisible({ timeout: 10000 });
+
                 const parts = await integerParts.allTextContents();
                 const price = Number(parts.join('').replace(/\s+/g, ''));
-                priceSum += price;
-                console.log(`   Product ${i + 1} price: $${price}`);
+                const quantity = Number(await quantityInput.inputValue());
+
+                // El resumen calcula subtotal por precio unitario x cantidad.
+                // Si el producto ya existe en carrito, agregarlo de nuevo incrementa su cantidad
+                // en vez de crear otra fila; por eso la validacion debe incluir quantity.
+                expectedSubtotal += price * quantity;
+                console.log(`   Product ${i + 1} price: $${price}, qty=${quantity}`);
             }
 
             const subtotal = Number(await mainCart.getCartSubtotal());
-            console.log(`   Sum of prices: $${priceSum}, Subtotal: $${subtotal}`);
-            expect(subtotal, 'Subtotal should equal sum of individual prices').toBe(priceSum);
+            console.log(`   Expected subtotal: $${expectedSubtotal}, Subtotal: $${subtotal}`);
+            expect(subtotal, 'Subtotal should equal unit price times quantity for all products').toBe(expectedSubtotal);
         });
 
         await test.step('cleanup', async () => {

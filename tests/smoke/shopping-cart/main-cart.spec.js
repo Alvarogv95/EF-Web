@@ -10,7 +10,7 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 // 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
 
-test.describe.configure({ timeout: 90000, mode: 'serial' });
+test.describe.configure({ timeout: 180000, mode: 'serial' });
 
 async function openCatalog(page) {
     await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });

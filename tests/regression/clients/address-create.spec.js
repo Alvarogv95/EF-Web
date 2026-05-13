@@ -78,13 +78,13 @@ async function selectFirstComboOption(page, comboLocator) {
 
   await clickSafe(comboLocator);
   const firstOption = page.locator('.v-overlay__content:visible [role="option"], .v-overlay__content:visible .v-list-item').first();
-  if (await firstOption.isVisible().catch(() => false)) {
+  if (await firstOption.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) {
     await clickSafe(firstOption);
+    await page.waitForTimeout(500);
     return;
   }
 
-  await page.keyboard.press('ArrowDown').catch(() => {});
-  await page.keyboard.press('Enter').catch(() => {});
+  throw new Error('No se encontro una opcion visible para el combo de tipo de domicilio.');
 }
 
 async function selectRequiredAddressCombos(page) {
@@ -110,34 +110,93 @@ async function fillAddressForm(page, { recipientName, recipientPhone }) {
 }
 
 async function submitAddressForm(page) {
-  const addressSaveResponse = page.waitForResponse(
-    response => response.url().includes('/api/customer/address') && response.request().method() !== 'GET',
-    { timeout: 15000 }
-  ).catch(() => null);
-
   const continueButton = page.getByRole('button', { name: /^Continuar$/i }).first();
-  await expect(continueButton, 'Continue button should be visible after filling address form').toBeVisible({
-    timeout: 10000,
-  });
-  await expect(continueButton, 'Continue button should be enabled after filling address form').toBeEnabled({
-    timeout: 10000,
-  });
-  await clickSafe(continueButton);
-  return { addressSaveResponse };
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const addressSaveResponse = page.waitForResponse(
+      response => response.url().includes('/api/customer/address') && response.request().method() !== 'GET',
+      { timeout: 15000 }
+    ).catch(() => null);
+
+    await expect(continueButton, 'Continue button should be visible after filling address form').toBeVisible({
+      timeout: 10000,
+    });
+    await expect(continueButton, 'Continue button should be enabled after filling address form').toBeEnabled({
+      timeout: 10000,
+    });
+    await clickSafe(continueButton);
+    await confirmAddressIfPrompted(page);
+
+    const saveResponse = await addressSaveResponse;
+    if (saveResponse) {
+      return saveResponse;
+    }
+
+    const formStillVisible = await page.getByText(/Nuevo destinatario/i).first().isVisible().catch(() => false);
+    const continueStillVisible = await continueButton.isVisible().catch(() => false);
+    if (!formStillVisible || !continueStillVisible) {
+      break;
+    }
+
+    await page.waitForTimeout(1000);
+  }
+
+  throw new Error('No se detecto respuesta de guardado para /api/customer/address despues de enviar la direccion.');
 }
 
 async function confirmAddressIfPrompted(page) {
   const confirmAddressDialog = page.getByText(/Confirma la direcci[oó]n/i).first();
   const confirmAddressButton = page.getByRole('button', { name: /Confirmar direcci[oó]n/i }).last();
 
-  if (await confirmAddressDialog.isVisible().catch(() => false)) {
-    await expect(confirmAddressButton, 'Confirm address button should be visible').toBeVisible({ timeout: 15000 });
-    await expect(confirmAddressButton, 'Confirm address button should be enabled').toBeEnabled({ timeout: 15000 });
-    await clickSafe(confirmAddressButton);
-    await expect(confirmAddressDialog, 'Confirm address dialog should close after confirmation').toBeHidden({
-      timeout: 20000,
-    }).catch(() => {});
+  const dialogAppeared = await confirmAddressDialog
+    .waitFor({ state: 'visible', timeout: 7000 })
+    .then(() => true)
+    .catch(() => false);
+
+  if (dialogAppeared) {
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      await expect(confirmAddressButton, 'Confirm address button should be visible').toBeVisible({ timeout: 15000 });
+      await expect(confirmAddressButton, 'Confirm address button should be enabled').toBeEnabled({ timeout: 15000 });
+      await clickSafe(confirmAddressButton);
+
+      const dialogClosed = await confirmAddressDialog
+        .waitFor({ state: 'hidden', timeout: 5000 })
+        .then(() => true)
+        .catch(() => false);
+
+      if (dialogClosed) {
+        return true;
+      }
+
+      await page.waitForTimeout(750);
+    }
+
+    throw new Error('No se pudo confirmar la direccion: el modal de confirmacion permanecio abierto.');
   }
+
+  return false;
+}
+
+async function searchAddressByRecipient(page, recipientName) {
+  const searchInput = page.getByPlaceholder(/Busca por destinatario, ciudad o estado/i).first();
+
+  if (!(await searchInput.isVisible().catch(() => false))) {
+    return false;
+  }
+
+  // La lista de direcciones puede estar paginada; buscar por el nombre unico
+  // evita depender de que la direccion creada quede visible en la primera pagina.
+  await searchInput.fill(recipientName).catch(async () => {
+    await searchInput.click({ clickCount: 3 }).catch(() => {});
+    await searchInput.press('Control+A').catch(async () => {
+      await searchInput.press('Meta+A').catch(() => {});
+    });
+    await searchInput.press('Backspace').catch(() => {});
+    await searchInput.type(recipientName, { delay: 25 }).catch(() => {});
+  });
+  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  return true;
 }
 
 async function waitForAddressInList(page, recipientName) {
@@ -151,12 +210,15 @@ async function waitForAddressInList(page, recipientName) {
         await gotoPath(page, '/clients/address').catch(() => {});
       }
 
+      await searchAddressByRecipient(page, recipientName);
+
       if (await recipientCard.isVisible().catch(() => false)) {
         return true;
       }
 
       await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      await searchAddressByRecipient(page, recipientName);
       return recipientCard.isVisible().catch(() => false);
     }, {
       message: 'Created address should appear in the clients address list',
@@ -169,6 +231,7 @@ async function waitForAddressInList(page, recipientName) {
 
 async function deleteCreatedAddressIfPossible(page, recipientName) {
   await gotoPath(page, '/clients/address');
+  await searchAddressByRecipient(page, recipientName);
 
   const recipientText = page.getByText(new RegExp(recipientName, 'i')).first();
   if (!(await recipientText.isVisible().catch(() => false))) {
@@ -233,12 +296,8 @@ test.describe('Clients Address Management', () => {
 
     await test.step('guardar direccion y confirmar si aparece validacion de direccion', async () => {
       // Algunos ambientes muestran una confirmacion de direccion antes de persistirla.
-      const { addressSaveResponse } = await submitAddressForm(page);
-      await confirmAddressIfPrompted(page);
-      const saveResponse = await addressSaveResponse;
-      if (saveResponse) {
-        expect(saveResponse.status(), 'Address save request should not return server/client error').toBeLessThan(400);
-      }
+      const saveResponse = await submitAddressForm(page);
+      expect(saveResponse.status(), 'Address save request should not return server/client error').toBeLessThan(400);
     });
 
     await test.step('validar que la direccion creada aparece en la lista', async () => {

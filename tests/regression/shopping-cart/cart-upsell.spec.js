@@ -1,8 +1,9 @@
 const { test, expect } = require('@playwright/test');
-const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
-const { catalogPath } = require('../../../helpers/routes.helper');
 const { MainCart } = require('../../../pages/main.cart');
-const { SecondaryCart } = require('../../../pages/components/secondary.cart');
+const {
+  resolveCartLocation,
+  seedCartWithKnownProduct,
+} = require('../../helpers/cart-api.helper');
 
 // Objetivo:
 // Validar el flujo de cart upsell en regression para el modulo de shopping-cart.
@@ -10,33 +11,39 @@ const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 // 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
 
-async function prepareCartWithOneProduct(page, mainCart, secondaryCart) {
+async function prepareCartWithOneProduct(page, context, mainCart) {
   await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-  await mainCart.clearCartIfPresent().catch(() => {});
+  await mainCart.clearCartIfPresent(20).catch(() => {});
 
-  await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-  await addFirstProductToCart(page);
-  await secondaryCart.waitForSecondaryCart();
-  await secondaryCart.goToCart();
+  // Este spec valida upsell dentro del carrito; sembramos un producto estable por API
+  // para no depender del flujo largo de catalogo/PDP y seleccion de fecha.
+  const cartLocation = await resolveCartLocation(page, context);
+  await seedCartWithKnownProduct(page, cartLocation);
+  await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
 
   await mainCart.validateBasicCartInfo();
   await mainCart.validateOrderSummaryInfo();
 }
+
+test.afterEach(async ({ page }) => {
+  const mainCart = new MainCart(page);
+  await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
+  await mainCart.clearCartIfPresent(20).catch(() => {});
+});
 
 // Objetivo:
 // Validar que el upsell del carrito ("Agrega un detalle"):
 // 1) Muestra sugerencias visibles para complementar el regalo.
 // 2) Abre el modal de "Complementa tu regalo" al pulsar "Ver más".
 // 3) No altera el total/cantidad del carrito al solo abrir y cerrar el modal.
-test('@regression cart upsell should expose complementary suggestions and open dialog without changing summary', async ({ page, browserName }) => {
+test('@regression cart upsell should expose complementary suggestions and open dialog without changing summary', async ({ page, context, browserName }) => {
   test.setTimeout(120000);
   test.skip(browserName === 'firefox', 'Cart upsell regression is currently unstable on firefox due to intermittent browser/context closures during PDP/cart setup.');
 
   const mainCart = new MainCart(page);
-  const secondaryCart = new SecondaryCart(page);
 
   await test.step('prepare shopping cart with one base product', async () => {
-    await prepareCartWithOneProduct(page, mainCart, secondaryCart);
+    await prepareCartWithOneProduct(page, context, mainCart);
   });
 
   const initialItemCount = await mainCart.containerItems.count();
@@ -92,8 +99,4 @@ test('@regression cart upsell should expose complementary suggestions and open d
   });
 
   await page.keyboard.press('Escape').catch(() => {});
-  await Promise.race([
-    mainCart.clearCartIfPresent(2).catch(() => {}),
-    page.waitForTimeout(8000),
-  ]);
 });

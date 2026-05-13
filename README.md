@@ -20,6 +20,8 @@ Variables principales:
 - `EF_USER` / `EF_PASS`: credenciales de UI para login smoke.
 - `API_LOGIN_URL`, `API_LOGIN_EMAIL`, `API_LOGIN_PASSWORD`: datos para login API.
 - `HEALTHCHECK_PATH`: endpoint relativo para el smoke de health.
+- `RUN_ORDER_CANCEL_CONTRACT=true`: habilita manualmente el spec destructivo que crea y cancela un pedido OXXO real.
+- `RUN_DESTRUCTIVE=true`: habilita manualmente specs destructivos cuando aplique.
 
 ## Scripts
 

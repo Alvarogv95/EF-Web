@@ -269,7 +269,7 @@ test('@regression oxxo checkout should avoid double purchase on double-click', a
         return digits.slice(-10);
       }, {
         timeout: 7000,
-        message: 'Phone input should keep exactly 10 valid digits before continuing',
+        message: 'El input de telefono deberia tener exactamente 10 digitos validos antes de continuar',
       })
       .toBe(targetPhone);
 

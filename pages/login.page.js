@@ -29,12 +29,12 @@ class LoginPage {
       .getByRole('dialog')
       .filter({ hasText: /Activa las notificaciones/i })
       .first();
-    this.notificationsDialogDismissBtn = this.notificationsDialog.getByRole('button', { name: /Quizá después/i }).first();
-    this.dismissNotificationsBtn = page.getByRole('button', { name: /Quizá después/i }).first();
+    this.notificationsDialogDismissBtn = this.notificationsDialog.getByRole('button', { name: /Quiz[aá]s? despu[eé]s/i }).first();
+    this.dismissNotificationsBtn = page.getByRole('button', { name: /Quiz[aá]s? despu[eé]s/i }).first();
     this.cleverTapWrapper = page.locator('#wzrk_wrapper');
     this.cleverTapDismissBtn = page
       .locator(
-        '#wzrk-cancel, #wzrk-close, #wzrk_wrapper button:has-text("Quizá después"), #wzrk_wrapper button:has-text("No gracias"), #wzrk_wrapper [aria-label*="cerrar" i], #wzrk_wrapper [aria-label*="close" i]'
+        '#wzrk-cancel, #wzrk-close, #wzrk_wrapper button:has-text("Quizá después"), #wzrk_wrapper button:has-text("Quizás después"), #wzrk_wrapper button:has-text("Quizas despues"), #wzrk_wrapper button:has-text("No gracias"), #wzrk_wrapper [aria-label*="cerrar" i], #wzrk_wrapper [aria-label*="close" i]'
       )
       .first();
 
@@ -54,24 +54,47 @@ class LoginPage {
   }
 
   async dismissBlockingOverlays() {
-    if (await this.notificationsDialog.isVisible().catch(() => false)) {
-      await this.notificationsDialogDismissBtn.click({ force: true }).catch(() => {});
-      await this.page.waitForTimeout(250);
-    }
+    const dismissCandidates = [
+      this.notificationsDialogDismissBtn,
+      this.dismissNotificationsBtn,
+      this.cleverTapWrapper.getByRole('button', { name: /Quiz[aá]s? despu[eé]s/i }).first(),
+      this.cleverTapDismissBtn,
+    ];
 
-    if (await this.dismissNotificationsBtn.isVisible().catch(() => false)) {
-      await this.dismissNotificationsBtn.click().catch(() => {});
-      await this.page.waitForTimeout(200);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const overlayVisible = Boolean(
+        (await this.notificationsDialog.isVisible().catch(() => false)) ||
+        (await this.dismissNotificationsBtn.isVisible().catch(() => false)) ||
+        (await this.cleverTapWrapper.isVisible().catch(() => false))
+      );
+
+      if (!overlayVisible) {
+        return;
+      }
+
+      for (const candidate of dismissCandidates) {
+        const visible = await candidate.isVisible().catch(() => false);
+        if (!visible) {
+          continue;
+        }
+
+        await candidate.click({ force: true, timeout: 1500 }).catch(() => {});
+        await this.page.waitForTimeout(350);
+
+        if (!(await this.cleverTapWrapper.isVisible().catch(() => false))) {
+          return;
+        }
+      }
+
+      await this.page.keyboard.press('Escape').catch(() => {});
+      await this.page.waitForTimeout(300);
     }
 
     if (await this.cleverTapWrapper.isVisible().catch(() => false)) {
-      if (await this.cleverTapDismissBtn.isVisible().catch(() => false)) {
-        await this.cleverTapDismissBtn.click().catch(() => {});
-      } else {
-        await this.page.keyboard.press('Escape').catch(() => {});
-      }
-
-      await this.page.waitForTimeout(200);
+      await this.page.evaluate(() => {
+        const wrapper = document.querySelector('#wzrk_wrapper');
+        if (wrapper) wrapper.remove();
+      }).catch(() => {});
     }
   }
 

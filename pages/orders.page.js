@@ -49,6 +49,12 @@ class OrdersPage {
      */
     async navigateToOrders(loginPage) {
         await loginPage.openUserMenu();
+        if (typeof loginPage.dismissBlockingOverlays === 'function') {
+            await loginPage.dismissBlockingOverlays();
+        }
+        if (typeof loginPage.hasVisibleSessionEntry === 'function' && !(await loginPage.hasVisibleSessionEntry())) {
+            await loginPage.openUserMenu();
+        }
 
         const ordersLink = this.page.locator('a[href="/clients/orders"]').first();
         const ordersMenuItem = this.page.getByTestId(t.auth.myOrders).first();

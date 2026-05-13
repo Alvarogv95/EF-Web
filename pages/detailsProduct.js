@@ -7,7 +7,10 @@ class DetailsProducto {
     constructor(page) {
         this.page = page;
 
-        this.productTitle = page.locator('.d-flex.justify-space-between.align-center .title-xs-semibold.text-ellipsis.text-black-primary').first();
+        this.productTitle = page
+            .locator('.d-flex.justify-space-between.align-center .title-xs-semibold.text-ellipsis.text-black-primary')
+            .first()
+            .or(page.getByRole('heading', { level: 1 }).first());
         this.mainImage = page.locator('.base-image, .v-window-item--active img').first();
         this.shareButton = page.getByRole('button', { name: /compartir/i });
         this.descriptionButton = page.getByRole('button', { name: /ver descripci[oó]n/i });

@@ -2,6 +2,7 @@ const dotenv = require('dotenv');
 const { defineConfig, devices } = require('@playwright/test');
 
 const env = process.env.ENV || 'qa';
+const localWorkers = Number.parseInt(process.env.WORKERS || '1', 10);
 
 // En CI usamos vars/secrets (BASE_URL) y no dependemos de .env.*
 if (!process.env.CI) {
@@ -28,7 +29,10 @@ module.exports = defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // Local corre en un worker por default para evitar que flujos sensibles
+  // de carrito/checkout se contaminen o saturen el ambiente QA.
+  // Si necesitas velocidad en una corrida puntual: WORKERS=4 npm test
+  workers: process.env.CI ? 1 : localWorkers,
 
   // Opcional: más margen en CI
   timeout: process.env.CI ? 60000 : 30000,

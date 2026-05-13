@@ -7,6 +7,7 @@ const { test, expect } = require('@playwright/test');
 // 2) Estado HTTP aceptable para enlaces internos y externos.
 
 const ENDPOINT = '/api/cms/footer';
+const SOCIAL_OR_CONTACT_URL_RE = /(api\.whatsapp\.com|facebook\.com|instagram\.com|tiktok\.com|x\.com)\//i;
 
 /**
  * @param {number} status
@@ -30,7 +31,7 @@ function assertDestinationStatus(status, url) {
  * @param {string} url
  */
 function assertSocialOrContactDestinationStatus(status, url) {
-    const isSocialOrWa = /(api\.whatsapp\.com|facebook\.com|instagram\.com|tiktok\.com|x\.com)\//i.test(url);
+    const isSocialOrWa = SOCIAL_OR_CONTACT_URL_RE.test(url);
 
     if (isSocialOrWa) {
         expect(
@@ -42,6 +43,39 @@ function assertSocialOrContactDestinationStatus(status, url) {
     }
 
     assertDestinationStatus(status, url);
+}
+
+async function getDestinationStatus(request, url, { timeout = 20000, attempts = 2 } = {}) {
+    let lastError = null;
+
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+        try {
+            const res = await request.get(url, {
+                maxRedirects: 10,
+                timeout,
+                failOnStatusCode: false,
+            });
+
+            return {
+                ok: true,
+                status: res.status(),
+                attempt,
+            };
+        } catch (error) {
+            lastError = error;
+            await new Promise(resolve => setTimeout(resolve, 500 * attempt));
+        }
+    }
+
+    return {
+        ok: false,
+        status: 0,
+        error: String(lastError?.message || lastError || 'unknown request error').split('\n')[0],
+    };
+}
+
+function assertValidDestinationUrl(url) {
+    expect(() => new URL(url), `${url} should be a valid absolute URL`).not.toThrow();
 }
 
 async function getFooterJson(request) {
@@ -92,9 +126,15 @@ test.describe('CMS Footer destinations — marketing / legal link health', () =>
         expect(urls.length, 'CMS footer should expose at least one section destination').toBeGreaterThan(0);
 
         for (const url of urls) {
+            assertValidDestinationUrl(url);
             const timeout = isLikelyExternalUrl(url) ? 20000 : 45000;
-            const res = await request.get(url, { maxRedirects: 10, timeout, failOnStatusCode: false });
-            assertDestinationStatus(res.status(), url);
+            const result = await getDestinationStatus(request, url, { timeout, attempts: 2 });
+
+            expect(
+                result.ok,
+                `${url} should respond after retries. Last error: ${result.error || 'none'}`
+            ).toBe(true);
+            assertDestinationStatus(result.status, url);
         }
     });
 
@@ -105,8 +145,22 @@ test.describe('CMS Footer destinations — marketing / legal link health', () =>
         expect(urls.length, 'contact_us should expose destinations').toBeGreaterThan(0);
 
         for (const url of urls) {
-            const res = await request.get(url, { maxRedirects: 10, timeout: 45000 });
-            assertSocialOrContactDestinationStatus(res.status(), url);
+            assertValidDestinationUrl(url);
+            const result = await getDestinationStatus(request, url, { timeout: 20000, attempts: 2 });
+
+            if (!result.ok && SOCIAL_OR_CONTACT_URL_RE.test(url)) {
+                test.info().annotations.push({
+                    type: 'third-party-link-probe-unavailable',
+                    description: `${url} no respondio desde el runner: ${result.error}`,
+                });
+                continue;
+            }
+
+            expect(
+                result.ok,
+                `${url} should respond after retries. Last error: ${result.error || 'none'}`
+            ).toBe(true);
+            assertSocialOrContactDestinationStatus(result.status, url);
         }
     });
 });

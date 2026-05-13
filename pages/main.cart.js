@@ -482,9 +482,6 @@ class MainCart {
 
       const joinedIntegers = normalizedParts.join('');
       if (joinedIntegers) {
-        if (joinedIntegers.length > 3 && joinedIntegers.endsWith('00')) {
-          return joinedIntegers.slice(0, -2);
-        }
         return joinedIntegers;
       }
 
@@ -495,10 +492,6 @@ class MainCart {
       }
 
       const joinedRawDigits = rawDigits.join('');
-      if (joinedRawDigits.length > 3 && joinedRawDigits.endsWith('00')) {
-        return joinedRawDigits.slice(0, -2);
-      }
-
       return joinedRawDigits;
     };
 
