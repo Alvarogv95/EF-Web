@@ -21,7 +21,7 @@ function isHtmlPayload(text) {
   return /^\s*<!doctype html/i.test(text);
 }
 
-test('@regression API health check', async ({ request }) => {
+test('@regression @api @site @health API health check', async ({ request }) => {
   const candidates = getHealthCandidates();
   test.skip(
     candidates.length === 0,

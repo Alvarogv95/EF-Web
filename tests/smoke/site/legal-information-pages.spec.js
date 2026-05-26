@@ -18,7 +18,7 @@ const LEGAL_HUB_PATHS = [
 test.describe('Legal / marketing — páginas internas', () => {
 
     for (const { path, note } of LEGAL_HUB_PATHS) {
-        test(`@smoke ML-UI-01 FAQ page renders (${path}) — ${note}`, async ({ page }) => {
+        test(`@smoke @site ML-UI-01 FAQ page renders (${path}) — ${note}`, async ({ page }) => {
             test.setTimeout(60000);
 
             const response = await page.goto(path, { waitUntil: 'domcontentloaded' });

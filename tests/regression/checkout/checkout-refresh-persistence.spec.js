@@ -363,7 +363,7 @@ async function readCheckoutPhoneDigits(page, checkout) {
 // Objetivo:
 // Validar persistencia por refresh en checkout:
 // teléfono, destinatario, horario y dedicatoria deben mantenerse al recargar.
-test('@regression checkout should persist key data after refresh', async ({ page, browserName }) => {
+test('@regression @checkout checkout should persist key data after refresh', async ({ page, browserName }) => {
   test.setTimeout(600000);
   test.skip(browserName !== 'chromium', 'Checkout refresh persistence is currently stabilized on chromium only.');
 

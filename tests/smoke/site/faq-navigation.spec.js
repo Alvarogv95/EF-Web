@@ -19,7 +19,7 @@ const { STATIC_ROUTES } = require('../../../helpers/routes.helper');
  * sin depender de texto exacto de contenido dinámico del CMS.
  */
 test.describe('FAQ index and article navigation', () => {
-  test('@smoke FAQ index -> detail -> breadcrumb/back should work', async ({ page }) => {
+  test('@smoke @faq @site FAQ index -> detail -> breadcrumb/back should work', async ({ page }) => {
     test.setTimeout(90000);
 
     let topicHref = '';

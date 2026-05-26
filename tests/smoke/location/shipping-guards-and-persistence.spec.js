@@ -16,7 +16,7 @@ const DELIVERY_DATE_PLACEHOLDER = /^Fecha de entrega$/i;
 // Validaciones clave:
 // 1) Si el boton esta deshabilitado, debe seguir bloqueado sin estado/ciudad/fecha.
 // 2) Si aparece habilitado por comportamiento del entorno, no debe navegar al listing sin seleccion valida.
-test('@smoke should guard "Ver regalos" until shipping selector is completed', async ({ page }) => {
+test('@smoke @location @shipping should guard "Ver regalos" until shipping selector is completed', async ({ page }) => {
   test.setTimeout(60000);
   const home = new HomePage(page);
 
@@ -49,7 +49,7 @@ test('@smoke should guard "Ver regalos" until shipping selector is completed', a
 // 2) Navega al listing correcto con la seleccion aplicada.
 // 3) En PDP se muestra una forma valida de continuar: Add to Cart o gate de envio.
 // 4) El producto abierto en PDP coincide con el elegido en listing.
-test('@smoke should keep shipping flow available from home to listing and PDP', async ({ page, browserName }) => {
+test('@smoke @location @shipping should keep shipping flow available from home to listing and PDP', async ({ page, browserName }) => {
   test.setTimeout(90000);
   test.skip(browserName !== 'chromium', 'Shipping guards smoke is currently stabilized on chromium only.');
   const home = new HomePage(page);

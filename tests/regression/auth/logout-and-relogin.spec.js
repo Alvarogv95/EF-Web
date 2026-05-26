@@ -13,7 +13,7 @@ const { LoginPage } = require('../../../pages/login.page');
 test.describe('Auth — Logout y Re-Login en la misma sesión', () => {
     test.describe.configure({ mode: 'serial' });
 
-    test('@regression login → logout → re-login cycle should leave UI in clean authenticated state', async ({ page }) => {
+    test('@regression @auth @login @logout login → logout → re-login cycle should leave UI in clean authenticated state', async ({ page }) => {
         test.setTimeout(120000);
 
         test.skip(

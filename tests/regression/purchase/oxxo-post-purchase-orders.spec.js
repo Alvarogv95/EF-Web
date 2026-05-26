@@ -531,7 +531,7 @@ function scoreOrderCandidate(orderSnapshot, baselineOrderNumbers, { referenceVal
 // 3) al abrir detalle coinciden numero de pedido, estatus, producto, cantidad,
 //    destinatario, dirección, dedicatoria, método de pago, resumen económico,
 //    referencia, fecha y horario.
-test('@regression oxxo post-purchase should register new order and preserve contract in order detail', async ({ page, browserName }) => {
+test('@regression @payments @purchase @checkout @orders oxxo post-purchase should register new order and preserve contract in order detail', async ({ page, browserName }) => {
   test.setTimeout(360000);
   test.skip(browserName !== 'chromium', 'OXXO post-purchase order contract is currently stabilized on chromium only.');
 

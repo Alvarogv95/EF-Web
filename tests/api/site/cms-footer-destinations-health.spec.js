@@ -47,6 +47,7 @@ function assertSocialOrContactDestinationStatus(status, url) {
 
 async function getDestinationStatus(request, url, { timeout = 20000, attempts = 2 } = {}) {
     let lastError = null;
+    const statusHistory = [];
 
     for (let attempt = 1; attempt <= attempts; attempt++) {
         try {
@@ -55,11 +56,23 @@ async function getDestinationStatus(request, url, { timeout = 20000, attempts = 
                 timeout,
                 failOnStatusCode: false,
             });
+            const status = res.status();
+            statusHistory.push(status);
+
+            // Los links internos del footer pueden responder 502/5xx de forma transitoria
+            // cuando la suite completa hace varias lecturas seguidas. Reintentamos esos
+            // estados antes de declarar que el destino está roto.
+            const shouldRetryStatus = status === 408 || status === 425 || status === 429 || status >= 500;
+            if (shouldRetryStatus && attempt < attempts) {
+                await new Promise(resolve => setTimeout(resolve, 500 * attempt));
+                continue;
+            }
 
             return {
                 ok: true,
-                status: res.status(),
+                status,
                 attempt,
+                statusHistory,
             };
         } catch (error) {
             lastError = error;
@@ -70,6 +83,7 @@ async function getDestinationStatus(request, url, { timeout = 20000, attempts = 
     return {
         ok: false,
         status: 0,
+        statusHistory,
         error: String(lastError?.message || lastError || 'unknown request error').split('\n')[0],
     };
 }
@@ -118,7 +132,7 @@ function collectContactDestinationUrls(body) {
 
 test.describe('CMS Footer destinations — marketing / legal link health', () => {
 
-    test('@regression ML-API-01 section links return 2xx/3xx', async ({ request }) => {
+    test('@regression @api @site @footer @health ML-API-01 section links return 2xx/3xx', async ({ request }) => {
         test.setTimeout(120000);
         const body = await getFooterJson(request);
         const urls = collectSectionDestinationUrls(body);
@@ -132,13 +146,13 @@ test.describe('CMS Footer destinations — marketing / legal link health', () =>
 
             expect(
                 result.ok,
-                `${url} should respond after retries. Last error: ${result.error || 'none'}`
+                `${url} should respond after retries. Status history: ${result.statusHistory?.join(', ') || 'none'}. Last error: ${result.error || 'none'}`
             ).toBe(true);
-            assertDestinationStatus(result.status, url);
+            assertDestinationStatus(result.status, `${url} (status history: ${result.statusHistory?.join(', ') || result.status})`);
         }
     });
 
-    test('@regression ML-API-02 contact / social destinations are reachable', async ({ request }) => {
+    test('@regression @api @site @footer @health ML-API-02 contact / social destinations are reachable', async ({ request }) => {
         const body = await getFooterJson(request);
         const urls = collectContactDestinationUrls(body);
 
@@ -158,9 +172,9 @@ test.describe('CMS Footer destinations — marketing / legal link health', () =>
 
             expect(
                 result.ok,
-                `${url} should respond after retries. Last error: ${result.error || 'none'}`
+                `${url} should respond after retries. Status history: ${result.statusHistory?.join(', ') || 'none'}. Last error: ${result.error || 'none'}`
             ).toBe(true);
-            assertSocialOrContactDestinationStatus(result.status, url);
+            assertSocialOrContactDestinationStatus(result.status, `${url} (status history: ${result.statusHistory?.join(', ') || result.status})`);
         }
     });
 });

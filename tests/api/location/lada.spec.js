@@ -45,14 +45,14 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA01 – top-level structure ───────────────────────────────────────────
 
-    test('LA01 - GET returns 200 with a non-empty array', async () => {
+    test('@api @location LA01 - GET returns 200 with a non-empty array', async () => {
         expect(Array.isArray(ladaBody), 'Response should be an array').toBe(true);
         expect(ladaBody.length, 'Array should not be empty').toBeGreaterThan(0);
     });
 
     // ─── LA02 – total entry count ─────────────────────────────────────────────
 
-    test('LA02 - catalog contains at least 200 country entries', async () => {
+    test('@api @location LA02 - catalog contains at least 200 country entries', async () => {
         // QA environment returns 245 entries; asserting a safe lower bound
         // so the test does not break if a new country is added
         expect(
@@ -63,7 +63,7 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA03 – required fields on every entry ────────────────────────────────
 
-    test('LA03 - every entry has lada, abbreviation, country, number_length and image', async () => {
+    test('@api @location LA03 - every entry has lada, abbreviation, country, number_length and image', async () => {
         for (const entry of ladaBody) {
             expect(entry, 'Entry should have "lada"').toHaveProperty('lada');
             expect(entry, 'Entry should have "abbreviation"').toHaveProperty('abbreviation');
@@ -75,7 +75,7 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA04 – lada format ───────────────────────────────────────────────────
 
-    test('LA04 - every lada value matches international dial-code format (+digits)', async () => {
+    test('@api @location LA04 - every lada value matches international dial-code format (+digits)', async () => {
         for (const entry of ladaBody) {
             expect(
                 entry.lada,
@@ -86,7 +86,7 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA05 – abbreviation format ───────────────────────────────────────────
 
-    test('LA05 - every abbreviation is a 2-letter uppercase ISO country code', async () => {
+    test('@api @location LA05 - every abbreviation is a 2-letter uppercase ISO country code', async () => {
         for (const entry of ladaBody) {
             expect(
                 entry.abbreviation,
@@ -97,7 +97,7 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA06 – number_length ─────────────────────────────────────────────────
 
-    test('LA06 - number_length is a positive integer on every entry', async () => {
+    test('@api @location LA06 - number_length is a positive integer on every entry', async () => {
         for (const entry of ladaBody) {
             expect(
                 typeof entry.number_length,
@@ -116,7 +116,7 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA07 – image shape ───────────────────────────────────────────────────
 
-    test('LA07 - every image has type "url" and a valid flagcdn.com content URL', async () => {
+    test('@api @location LA07 - every image has type "url" and a valid flagcdn.com content URL', async () => {
         for (const entry of ladaBody) {
             const { image } = entry;
             expect(image, 'image should have "type"').toHaveProperty('type');
@@ -131,7 +131,7 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA08 – Mexico entry exists ───────────────────────────────────────────
 
-    test('LA08 - Mexico (+52 / MX) is present in the catalog', async () => {
+    test('@api @location LA08 - Mexico (+52 / MX) is present in the catalog', async () => {
         const mexico = ladaBody.find(e => e.abbreviation === 'MX');
         expect(mexico, 'Mexico should be in the catalog').toBeDefined();
         expect(mexico.lada, 'Mexico dial code should be +52').toBe('+52');
@@ -143,7 +143,7 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA09 – unique abbreviations ─────────────────────────────────────────
 
-    test('LA09 - all abbreviation values are unique', async () => {
+    test('@api @location LA09 - all abbreviation values are unique', async () => {
         const abbreviations = ladaBody.map(e => e.abbreviation);
         const unique = new Set(abbreviations);
         expect(
@@ -154,7 +154,7 @@ test.describe.serial('Lada API — /api/lada', () => {
 
     // ─── LA10 – country names are non-empty strings ───────────────────────────
 
-    test('LA10 - every country name is a non-empty string', async () => {
+    test('@api @location LA10 - every country name is a non-empty string', async () => {
         for (const entry of ladaBody) {
             expect(
                 typeof entry.country,

@@ -119,7 +119,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
     );
   });
 
-  test('OD01 - GET returns 200 with the expected top-level detail structure', async () => {
+  test('@api @orders OD01 - GET returns 200 with the expected top-level detail structure', async () => {
     expect(orderDetail, 'Response should have "id"').toHaveProperty('id');
     expect(orderDetail, 'Response should have "creation_date"').toHaveProperty('creation_date');
     expect(orderDetail, 'Response should have "subtotal"').toHaveProperty('subtotal');
@@ -138,7 +138,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
     expect(orderDetail, 'Response should have "meta_data"').toHaveProperty('meta_data');
   });
 
-  test('OD02 - detail belongs to the same order selected from the customer orders list', async () => {
+  test('@api @orders OD02 - detail belongs to the same order selected from the customer orders list', async () => {
     expect(orderDetail.id, 'Detail order id should match the selected order from the list').toBe(referenceOrder.id);
     expect(orderDetail.status.type, 'Detail status.type should match the list status.type').toBe(referenceOrder.status.type);
     expect(orderDetail.status.title, 'Detail status.title should match the list status.title').toBe(referenceOrder.status.title);
@@ -148,7 +148,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
     expect(orderDetail.address.state.name, 'Detail state should match the list state').toBe(referenceOrder.address.state.name);
   });
 
-  test('OD03 - monetary contract is internally consistent', async () => {
+  test('@api @orders OD03 - monetary contract is internally consistent', async () => {
     expect(typeof orderDetail.subtotal, 'subtotal should be a number').toBe('number');
     expect(typeof orderDetail.total, 'total should be a number').toBe('number');
     expect(typeof orderDetail.discount, 'discount should be a number').toBe('number');
@@ -170,7 +170,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
     ).toBe(orderDetail.total);
   });
 
-  test('OD04 - detail exposes dedication, sender, addressee and delivery window contract', async () => {
+  test('@api @orders OD04 - detail exposes dedication, sender, addressee and delivery window contract', async () => {
     expect(orderDetail.dedication, 'dedication should have "message"').toHaveProperty('message');
     expect(orderDetail.dedication, 'dedication should have "signature"').toHaveProperty('signature');
     expect(typeof orderDetail.dedication.message, 'dedication.message should be a string').toBe('string');
@@ -201,7 +201,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
     ).toBe('boolean');
   });
 
-  test('OD05 - products contract is complete and consistent with count', async () => {
+  test('@api @orders OD05 - products contract is complete and consistent with count', async () => {
     expect(orderDetail.products, 'products should have "count"').toHaveProperty('count');
     expect(orderDetail.products, 'products should have "items"').toHaveProperty('items');
     expect(Array.isArray(orderDetail.products.items), 'products.items should be an array').toBe(true);
@@ -225,7 +225,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
     expect(firstProduct.pictures.items[0].image.content, 'first product image should be an https URL').toMatch(/^https:\/\//);
   });
 
-  test('OD06 - payment contract includes method, amount and commercial identifiers', async () => {
+  test('@api @orders OD06 - payment contract includes method, amount and commercial identifiers', async () => {
     expect(orderDetail.payment, 'payment should have "method"').toHaveProperty('method');
     expect(orderDetail.payment, 'payment should have "image"').toHaveProperty('image');
     expect(orderDetail.payment, 'payment should have "amount"').toHaveProperty('amount');
@@ -239,7 +239,7 @@ test.describe.serial('Order Detail API — /api/order/:id', () => {
     expect(orderDetail.payment.image.content, 'payment image should be an https URL').toMatch(/^https:\/\//);
   });
 
-  test('OD07 - anonymous GET returns a non-200 error because the endpoint requires auth', async ({ request }) => {
+  test('@api @orders OD07 - anonymous GET returns a non-200 error because the endpoint requires auth', async ({ request }) => {
     const response = await request.get(`/api/order/${referenceOrder.id}`);
 
     expect(

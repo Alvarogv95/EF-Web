@@ -48,7 +48,7 @@ function parseAuthErrorFromCallbackUrl(callbackUrl) {
 }
 
 test.describe('Login API', () => {
-  test('usuario inexistente', async ({ request, page }) => {
+  test('@api @auth @login usuario inexistente', async ({ request, page }) => {
     const nonExistentEmail = process.env.API_LOGIN_NON_EXISTENT_EMAIL || 'usuario.inexistente@enviaflores.com';
     const passwordForValidation = process.env.API_LOGIN_NON_EXISTENT_PASSWORD || 'Incorrecto28';
     const legacyLoginUrl = resolveApiUrl('/v1/core/client/login', process.env.API_LOGIN_URL);

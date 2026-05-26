@@ -179,7 +179,7 @@ test.describe.serial('Shopping Cart Delivery Validate API — /api/shopping-cart
     );
   });
 
-  test('DV01 - GET returns 204 for a valid date + time_start/time_end combination', async () => {
+  test('@api @cart @location @calendar @shipping DV01 - GET returns 204 for a valid date + time_start/time_end combination', async () => {
     const { response, text } = await requestValidate(sharedPage.request, {
       date: validDate,
       time_start: VALID_TIME_START,
@@ -192,7 +192,7 @@ test.describe.serial('Shopping Cart Delivery Validate API — /api/shopping-cart
     expect(text.length, '204 response body should be empty').toBe(0);
   });
 
-  test('DV02 - GET also accepts the shorthand "schedule" query param', async () => {
+  test('@api @cart @location @calendar @shipping DV02 - GET also accepts the shorthand "schedule" query param', async () => {
     const { response, text } = await requestValidate(sharedPage.request, {
       date: validDate,
       schedule: VALID_SCHEDULE,
@@ -204,7 +204,7 @@ test.describe.serial('Shopping Cart Delivery Validate API — /api/shopping-cart
     expect(text.length, '204 response body should be empty').toBe(0);
   });
 
-  test('DV03 - malformed schedule format returns 422 with schedule.time_regex', async () => {
+  test('@api @cart @location @calendar @shipping DV03 - malformed schedule format returns 422 with schedule.time_regex', async () => {
     const { response, body } = await requestValidate(sharedPage.request, {
       date: validDate,
       schedule: MALFORMED_SCHEDULE,
@@ -219,7 +219,7 @@ test.describe.serial('Shopping Cart Delivery Validate API — /api/shopping-cart
     ).toContain('schedule.time_regex');
   });
 
-  test('DV04 - unavailable schedule returns 422 with blocks.not_available', async () => {
+  test('@api @cart @location @calendar @shipping DV04 - unavailable schedule returns 422 with blocks.not_available', async () => {
     const { response, body } = await requestValidate(sharedPage.request, {
       date: validDate,
       schedule: INVALID_SCHEDULE,
@@ -238,7 +238,7 @@ test.describe.serial('Shopping Cart Delivery Validate API — /api/shopping-cart
     ).toContain('disponible');
   });
 
-  test('DV05 - unavailable past date returns 422 with date.not_schedule', async () => {
+  test('@api @cart @location @calendar @shipping DV05 - unavailable past date returns 422 with date.not_schedule', async () => {
     const { response, body } = await requestValidate(sharedPage.request, {
       date: PAST_DATE,
       time_start: VALID_TIME_START,
@@ -254,7 +254,7 @@ test.describe.serial('Shopping Cart Delivery Validate API — /api/shopping-cart
     ).toContain('date.not_schedule');
   });
 
-  test('DV06 - omitting schedule and time block fields returns the required_without validation keys', async () => {
+  test('@api @cart @location @calendar @shipping DV06 - omitting schedule and time block fields returns the required_without validation keys', async () => {
     const { response, body } = await requestValidate(sharedPage.request, {
       date: validDate,
       cityId: CITY_ID,
@@ -269,7 +269,7 @@ test.describe.serial('Shopping Cart Delivery Validate API — /api/shopping-cart
     expect(errorKeys).toContain('schedule.required_without_all');
   });
 
-  test('DV07 - omitting date returns 422 with date.required', async () => {
+  test('@api @cart @location @calendar @shipping DV07 - omitting date returns 422 with date.required', async () => {
     const { response, body } = await requestValidate(sharedPage.request, {
       time_start: VALID_TIME_START,
       time_end: VALID_TIME_END,
@@ -284,7 +284,7 @@ test.describe.serial('Shopping Cart Delivery Validate API — /api/shopping-cart
     ).toContain('date.required');
   });
 
-  test('DV08 - invalid cityId/storeId returns 422 with exists validation errors', async () => {
+  test('@api @cart @location @calendar @shipping DV08 - invalid cityId/storeId returns 422 with exists validation errors', async () => {
     const { response, body } = await requestValidate(sharedPage.request, {
       date: validDate,
       time_start: VALID_TIME_START,

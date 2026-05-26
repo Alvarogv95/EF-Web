@@ -45,7 +45,7 @@ async function hasHardError(page) {
 
 test.describe('Marketing static routes smoke', () => {
   for (const routeConfig of MARKETING_STATIC_ROUTES) {
-    test(`@smoke static route "${routeConfig.label}" should render healthy content`, async ({ page }) => {
+    test(`@smoke @site static route "${routeConfig.label}" should render healthy content`, async ({ page }) => {
       test.setTimeout(45000);
 
       const response = await page.goto(routeConfig.path, { waitUntil: 'domcontentloaded' });

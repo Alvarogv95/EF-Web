@@ -14,7 +14,7 @@ const criticalHomeCategories = [
 ];
 
 for (const category of criticalHomeCategories) {
-  test(`@smoke Home routes "${category.name}" to its listing page`, async ({ page }) => {
+  test(`@smoke @home Home routes "${category.name}" to its listing page`, async ({ page }) => {
     test.setTimeout(60000);
     const home = new HomePage(page);
     const listingProductName = page.locator('.text-black-primary.text-truncate.text-ellipsis.body-1-regular').first();

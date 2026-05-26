@@ -91,7 +91,7 @@ test.describe.serial('Order Cancel Reasons API — /api/order/cancel-reasons', (
     );
   });
 
-  test('CR01 - GET returns 200 with count, items and meta_data', async () => {
+  test('@api @orders @cancel CR01 - GET returns 200 with count, items and meta_data', async () => {
     expect(cancelReasonsBody, 'Response should have "count"').toHaveProperty('count');
     expect(cancelReasonsBody, 'Response should have "items"').toHaveProperty('items');
     expect(cancelReasonsBody, 'Response should have "meta_data"').toHaveProperty('meta_data');
@@ -100,12 +100,12 @@ test.describe.serial('Order Cancel Reasons API — /api/order/cancel-reasons', (
     expect(Array.isArray(cancelReasonsBody.items), 'items should be an array').toBe(true);
   });
 
-  test('CR02 - count matches items length and at least one reason is available', async () => {
+  test('@api @orders @cancel CR02 - count matches items length and at least one reason is available', async () => {
     expect(cancelReasonsBody.items.length, 'items.length should match count').toBe(cancelReasonsBody.count);
     expect(cancelReasonsBody.count, 'At least one cancel reason should be available').toBeGreaterThan(0);
   });
 
-  test('CR03 - every cancel reason has a positive numeric id and a non-empty name', async () => {
+  test('@api @orders @cancel CR03 - every cancel reason has a positive numeric id and a non-empty name', async () => {
     for (const item of cancelReasonsBody.items) {
       expect(item, 'Cancel reason should have "id"').toHaveProperty('id');
       expect(item, 'Cancel reason should have "name"').toHaveProperty('name');
@@ -116,14 +116,14 @@ test.describe.serial('Order Cancel Reasons API — /api/order/cancel-reasons', (
     }
   });
 
-  test('CR04 - cancel reason ids are unique', async () => {
+  test('@api @orders @cancel CR04 - cancel reason ids are unique', async () => {
     const ids = cancelReasonsBody.items.map((item) => item.id);
     const uniqueIds = new Set(ids);
 
     expect(uniqueIds.size, 'Cancel reason ids should not be duplicated').toBe(ids.length);
   });
 
-  test('CR05 - known commercial cancel reason "Ya no lo necesito" is available', async () => {
+  test('@api @orders @cancel CR05 - known commercial cancel reason "Ya no lo necesito" is available', async () => {
     const reasonNames = cancelReasonsBody.items.map((item) => item.name);
 
     expect(
@@ -132,14 +132,14 @@ test.describe.serial('Order Cancel Reasons API — /api/order/cancel-reasons', (
     ).toContain('Ya no lo necesito');
   });
 
-  test('CR06 - meta_data exposes notifications, server and customer flags', async () => {
+  test('@api @orders @cancel CR06 - meta_data exposes notifications, server and customer flags', async () => {
     expect(cancelReasonsBody.meta_data, 'meta_data should have "notifications"').toHaveProperty('notifications');
     expect(cancelReasonsBody.meta_data, 'meta_data should have "server"').toHaveProperty('server');
     expect(cancelReasonsBody.meta_data, 'meta_data should have "is_new_customer"').toHaveProperty('is_new_customer');
     expect(typeof cancelReasonsBody.meta_data.is_new_customer, 'is_new_customer should be a boolean').toBe('boolean');
   });
 
-  test('CR07 - anonymous GET returns a non-200 error because the endpoint requires auth', async ({ request }) => {
+  test('@api @orders @cancel CR07 - anonymous GET returns a non-200 error because the endpoint requires auth', async ({ request }) => {
     const response = await request.get(ENDPOINT);
 
     expect(

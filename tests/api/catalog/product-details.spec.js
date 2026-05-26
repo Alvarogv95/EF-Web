@@ -42,7 +42,7 @@ async function getProductDetails(request, sku = TEST_SKU) {
 
 test.describe('Product Details API - /api/product/details/:sku', () => {
 
-    test('PD01 - GET by SKU returns 200 with expected top-level structure', async ({ request }) => {
+    test('@api @catalog @pdp PD01 - GET by SKU returns 200 with expected top-level structure', async ({ request }) => {
         const body = await getProductDetails(request);
 
         const requiredKeys = ['id', 'name', 'seo', 'sku', 'price', 'discount', 'currency',
@@ -53,7 +53,7 @@ test.describe('Product Details API - /api/product/details/:sku', () => {
         }
     });
 
-    test('PD02 - id is a positive number and name is a non-empty string', async ({ request }) => {
+    test('@api @catalog @pdp PD02 - id is a positive number and name is a non-empty string', async ({ request }) => {
         const body = await getProductDetails(request);
 
         expect(typeof body.id, 'id should be a number').toBe('number');
@@ -63,7 +63,7 @@ test.describe('Product Details API - /api/product/details/:sku', () => {
         expect(body.sku, `sku in response should match requested SKU`).toBe(TEST_SKU);
     });
 
-    test('PD03 - price > 0, discount >= 0 and currency is MXN', async ({ request }) => {
+    test('@api @catalog @pdp PD03 - price > 0, discount >= 0 and currency is MXN', async ({ request }) => {
         const body = await getProductDetails(request);
 
         expect(body.price, 'price should be > 0').toBeGreaterThan(0);
@@ -71,14 +71,14 @@ test.describe('Product Details API - /api/product/details/:sku', () => {
         expect(body.currency, 'currency should be "MXN"').toBe('MXN');
     });
 
-    test('PD04 - available_to_sell and is_customizable are booleans', async ({ request }) => {
+    test('@api @catalog @pdp PD04 - available_to_sell and is_customizable are booleans', async ({ request }) => {
         const body = await getProductDetails(request);
 
         expect(typeof body.available_to_sell, 'available_to_sell should be a boolean').toBe('boolean');
         expect(typeof body.is_customizable, 'is_customizable should be a boolean').toBe('boolean');
     });
 
-    test('PD05 - seo has non-empty title, description, keywords and canonical URL', async ({ request }) => {
+    test('@api @catalog @pdp PD05 - seo has non-empty title, description, keywords and canonical URL', async ({ request }) => {
         const { seo } = await getProductDetails(request);
 
         expect(seo, 'seo should have "title"').toHaveProperty('title');
@@ -92,7 +92,7 @@ test.describe('Product Details API - /api/product/details/:sku', () => {
         expect(seo.canonical, 'seo.canonical should be an https URL').toMatch(/^https:\/\//);
     });
 
-    test('PD06 - pictures has at least one image with valid CDN content', async ({ request }) => {
+    test('@api @catalog @pdp PD06 - pictures has at least one image with valid CDN content', async ({ request }) => {
         const { pictures } = await getProductDetails(request);
 
         expect(pictures, 'pictures should have "count"').toHaveProperty('count');
@@ -109,7 +109,7 @@ test.describe('Product Details API - /api/product/details/:sku', () => {
         }
     });
 
-    test('PD07 - variants has count and each variant has attribute, type and items', async ({ request }) => {
+    test('@api @catalog @pdp PD07 - variants has count and each variant has attribute, type and items', async ({ request }) => {
         const { variants } = await getProductDetails(request);
 
         expect(variants, 'variants should have "count"').toHaveProperty('count');
@@ -135,7 +135,7 @@ test.describe('Product Details API - /api/product/details/:sku', () => {
         }
     });
 
-    test('PD08 - store and city reflect the requested context', async ({ request }) => {
+    test('@api @catalog @pdp PD08 - store and city reflect the requested context', async ({ request }) => {
         const { store, city } = await getProductDetails(request);
 
         // store: { id: number, name: string }
@@ -155,7 +155,7 @@ test.describe('Product Details API - /api/product/details/:sku', () => {
         expect(city.name.length, 'city.name should not be empty').toBeGreaterThan(0);
     });
 
-    test('PD09 - GET with unknown SKU returns 4xx', async ({ request }) => {
+    test('@api @catalog @pdp PD09 - GET with unknown SKU returns 4xx', async ({ request }) => {
         const url = `${ENDPOINT}/INVALID-SKU-999999?store_slug=${STORE_SLUG}&city_slug=${CITY_SLUG}`;
         const res = await request.get(url);
         expect(

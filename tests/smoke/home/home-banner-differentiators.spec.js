@@ -16,7 +16,7 @@ const { test, expect } = require('@playwright/test');
  * existan, tengan contenido visible y no queden en estado roto.
  */
 test.describe('Home marketing blocks smoke', () => {
-  test('@smoke home should render hero and differentiators blocks', async ({ page }) => {
+  test('@smoke @home home should render hero and differentiators blocks', async ({ page }) => {
     test.setTimeout(60000);
 
     await test.step('open home and verify route health', async () => {

@@ -60,8 +60,41 @@ async function clearProductFromCart(page, { storeId, cityId, productId = KNOWN_P
   }).catch(() => {});
 }
 
+async function getCartProducts(page) {
+  const { response, body } = await getJsonWithRetry(page.request, '/api/shopping-cart', {
+    attempts: 4,
+    retryDelayMs: 1000,
+  });
+
+  if (response.status() !== 200) {
+    throw new Error(`Fetching cart should return 200. Received ${response.status()}.`);
+  }
+
+  return body.products?.items || [];
+}
+
+async function clearCartProductsByApi(page, { storeId, cityId }) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const products = await getCartProducts(page);
+    if (products.length === 0) {
+      return;
+    }
+
+    for (const product of products) {
+      const productId = product.id || product.product_id || product.productId;
+      if (!productId) continue;
+      await clearProductFromCart(page, { storeId, cityId, productId });
+    }
+  }
+
+  const pendingProducts = await getCartProducts(page);
+  if (pendingProducts.length > 0) {
+    throw new Error(`Cart cleanup by API left ${pendingProducts.length} product(s).`);
+  }
+}
+
 async function seedCartWithKnownProduct(page, { storeId, cityId, productId = KNOWN_PRODUCT_ID }) {
-  await clearProductFromCart(page, { storeId, cityId, productId });
+  await clearCartProductsByApi(page, { storeId, cityId });
 
   const addResponse = await requestWithRetry(page.request, 'post', '/api/shopping-cart/product', {
     attempts: 4,
@@ -93,5 +126,6 @@ module.exports = {
   buildKnownProductPayload,
   resolveCartLocation,
   clearProductFromCart,
+  clearCartProductsByApi,
   seedCartWithKnownProduct,
 };

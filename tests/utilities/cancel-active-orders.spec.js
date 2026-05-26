@@ -24,7 +24,7 @@ const { OrdersPage } = require('../../pages/orders.page');
 
 const RUN_UTILITIES = process.env.RUN_UTILITIES === 'true';
 
-test('@utility cancel all active orders', async ({ page }) => {
+test('@utility @orders @cancel cancel all active orders', async ({ page }) => {
     test.setTimeout(300000); // 5 min — large order history can take time
     test.skip(
         !RUN_UTILITIES,

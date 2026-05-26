@@ -17,7 +17,7 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 test.describe('Location — Persistencia de Idioma y Moneda en Navegación', () => {
     test.describe.configure({ mode: 'serial', timeout: 120000 });
 
-    test('@regression language and currency preferences persist across page navigation and reset cleanly', async ({ page }) => {
+    test('@regression @location @locale language and currency preferences persist across page navigation and reset cleanly', async ({ page }) => {
         test.setTimeout(120000);
 
         const selector = new CurrencyLanguageSelector(page);

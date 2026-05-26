@@ -116,7 +116,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
     // POST /api/shopping-cart/product
     // -------------------------------------------------------------------------
 
-    test('CP01 - POST with valid product returns 204', async () => {
+    test('@api @cart CP01 - POST with valid product returns 204', async () => {
         const payload = await addProductPayload();
         const res = await requestWithRetry(sharedPage.request, 'post', '/api/shopping-cart/product', {
             attempts: 3,
@@ -126,7 +126,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
         expect(res.status(), 'Adding a valid product should return 204 No Content').toBe(204);
     });
 
-    test('CP02 - after POST the product appears in GET /api/shopping-cart', async () => {
+    test('@api @cart CP02 - after POST the product appears in GET /api/shopping-cart', async () => {
         // CP01 already added the product — verify it's in the cart
         const cart = await getCartBody(sharedPage);
 
@@ -139,7 +139,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
         expect(cart.subtotal, 'Cart subtotal should be > 0 after adding a product').toBeGreaterThan(0);
     });
 
-    test('CP03 - POST without auth is allowed (anonymous cart returns 204)', async ({ request }) => {
+    test('@api @cart CP03 - POST without auth is allowed (anonymous cart returns 204)', async ({ request }) => {
         /**
          * Anonymous users can add products to cart before logging in —
          * a common e-commerce UX pattern. The cart is tracked via session cookie.
@@ -152,7 +152,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
         ).toBe(204);
     });
 
-    test('CP04 - POST with empty product array returns 4xx', async () => {
+    test('@api @cart CP04 - POST with empty product array returns 4xx', async () => {
         const res = await sharedPage.request.post('/api/shopping-cart/product', {
             data: { product: [], storeId, cityId, shipping: { date: null, schedule: '', valid_until: '' }, fbp: '' },
         });
@@ -166,7 +166,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
     // DELETE /api/shopping-cart/product
     // -------------------------------------------------------------------------
 
-    test('CD01 - DELETE /product/:id with product in cart returns 204', async () => {
+    test('@api @cart CD01 - DELETE /product/:id with product in cart returns 204', async () => {
         // Ensure product is in the cart (CP01 may have already added it)
         const cartBefore = await getCartBody(sharedPage);
         if (cartBefore.products.count === 0) {
@@ -185,7 +185,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
         expect(res.status(), 'DELETE /product/:id should return 204 No Content').toBe(204);
     });
 
-    test('CD02 - after DELETE cart is empty', async () => {
+    test('@api @cart CD02 - after DELETE cart is empty', async () => {
         await expect
             .poll(async () => {
                 const cart = await getCartBody(sharedPage);
@@ -203,7 +203,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
             .toEqual({ count: 0, itemsLength: 0, subtotal: 0, total: 0 });
     });
 
-    test('CD03 - DELETE is idempotent: non-existent product id returns 204', async () => {
+    test('@api @cart CD03 - DELETE is idempotent: non-existent product id returns 204', async () => {
         /**
          * DELETE is idempotent per HTTP spec — deleting an ID that doesn't
          * exist in the cart still returns 204 No Content (no error thrown).
@@ -221,7 +221,7 @@ test.describe.serial('Shopping Cart Mutations API', () => {
     // GET /api/customer/orders — SSR-only endpoint
     // -------------------------------------------------------------------------
 
-    test('CO01 - GET /api/customer/orders is SSR-only and should not return 200 client-side', async ({ request }) => {
+    test('@api @cart CO01 - GET /api/customer/orders is SSR-only and should not return 200 client-side', async ({ request }) => {
         /**
          * This endpoint is rendered server-side by Nuxt and is not intended
          * to be called directly from the client. Verifying it returns 500

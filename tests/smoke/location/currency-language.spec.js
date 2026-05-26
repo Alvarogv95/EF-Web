@@ -15,7 +15,7 @@ test.describe('Selector de Moneda e Idioma', () => {
     // (MXN seleccionado por defecto, USD, EUR), dos opciones de idioma (Español
     // seleccionado, English) y el botón "Aplicar". Valida la estructura completa
     // del panel antes de interactuar con él.
-    test('@smoke language-currency panel opens with correct structure and defaults', async ({ page }) => {
+    test('@smoke @location @locale language-currency panel opens with correct structure and defaults', async ({ page }) => {
         test.setTimeout(60000);
         const selector = new CurrencyLanguageSelector(page);
 
@@ -103,7 +103,7 @@ test.describe('Selector de Moneda e Idioma', () => {
     // de toda la UI. El botón activador refleja el cambio y los códigos de moneda
     // en las tarjetas del catálogo muestran "USD" en lugar de "mxn". Valida el
     // efecto reactivo del cambio de moneda sobre el contenido del catálogo.
-    test('@smoke selecting USD updates button label and catalog currency codes', async ({ page }) => {
+    test('@smoke @location @locale selecting USD updates button label and catalog currency codes', async ({ page }) => {
         test.setTimeout(60000);
         const selector = new CurrencyLanguageSelector(page);
 
@@ -154,7 +154,7 @@ test.describe('Selector de Moneda e Idioma', () => {
     // El botón activador pasa a mostrar "English" y los links de navegación del
     // header cambian a inglés (e.g. "Home", "Birthday"). Valida que el cambio de
     // idioma afecta al contenido visible de la interfaz, no solo a los metadatos.
-    test('@smoke selecting English translates header navigation to English', async ({ page }) => {
+    test('@smoke @location @locale selecting English translates header navigation to English', async ({ page }) => {
         test.setTimeout(60000);
         const selector = new CurrencyLanguageSelector(page);
 
@@ -201,7 +201,7 @@ test.describe('Selector de Moneda e Idioma', () => {
     // "Aplicar" aplica ambas preferencias al mismo tiempo. El botón refleja ambos
     // cambios y el catálogo muestra precios en USD con la UI en inglés. Valida
     // que el panel maneja correctamente la selección combinada.
-    test('@smoke selecting USD + English simultaneously applies both preferences', async ({ page }) => {
+    test('@smoke @location @locale selecting USD + English simultaneously applies both preferences', async ({ page }) => {
         test.setTimeout(60000);
         const selector = new CurrencyLanguageSelector(page);
 
@@ -249,7 +249,7 @@ test.describe('Selector de Moneda e Idioma', () => {
     // de la misma sesión. Tras cambiar a USD en el catálogo y navegar al home,
     // el botón activador del header sigue mostrando USD. Valida que el estado
     // se mantiene en el contexto del SPA sin requerir re-selección.
-    test('@smoke currency preference persists across page navigation', async ({ page }) => {
+    test('@smoke @location @locale currency preference persists across page navigation', async ({ page }) => {
         test.setTimeout(60000);
         const selector = new CurrencyLanguageSelector(page);
 

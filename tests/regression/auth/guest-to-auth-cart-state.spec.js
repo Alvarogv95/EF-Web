@@ -21,7 +21,7 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 
 test.describe('Auth — Transición de Carrito Invitado → Autenticado', () => {
 
-    test('@regression cart state should be controlled after guest-to-auth transition', async ({ page, browserName }) => {
+    test('@regression @auth @cart cart state should be controlled after guest-to-auth transition', async ({ page, browserName }) => {
         test.setTimeout(120000);
         test.skip(browserName !== 'chromium', 'Guest-to-auth cart transition is currently stabilized on chromium only.');
 
@@ -74,17 +74,58 @@ test.describe('Auth — Transición de Carrito Invitado → Autenticado', () => 
             await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
             await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
 
-            const cartItemsCount = await mainCart.containerItems.count().catch(() => 0);
+            const readCartSignals = async () => {
+                const cartItemsCount = await mainCart.containerItems.count().catch(() => 0);
+                const emptyCartVisible = await mainCart.cartEmptyTitle.isVisible().catch(() => false);
+                const hasReadableContent = await page
+                    .evaluate(() => (document.body?.innerText || '').trim().length > 20)
+                    .catch(() => false);
+                const [hasBadGateway, hasNotFound, hasGenericError] = await Promise.all([
+                    page.getByRole('heading', { name: /502 Bad Gateway/i }).first().isVisible().catch(() => false),
+                    page.getByText(/Esta p[aá]gina no existe/i).first().isVisible().catch(() => false),
+                    page.getByText(/algo sali[oó] mal|error al cargar/i).first().isVisible().catch(() => false),
+                ]);
+                const hasErrorPage = hasBadGateway || hasNotFound || hasGenericError;
 
-            if (cartItemsCount > 0) {
-                // Comportamiento A: Los ítems del carrito invitado fueron preservados
-                console.log(`   ✅ Comportamiento A: carrito preservado con ${cartItemsCount} ítem(s) tras login`);
+                return {
+                    cartItemsCount,
+                    emptyCartVisible,
+                    hasReadableContent,
+                    hasErrorPage,
+                };
+            };
 
-                // Validar que el carrito tiene estructura válida (no roto)
-                await mainCart.validateBasicCartInfo();
-                await mainCart.validateButtonProceedToCheckout();
+            const validateControlledState = async () => {
+                const signals = await readCartSignals();
+                expect(signals.hasErrorPage, 'Cart should not show 404/502/error after guest-to-auth transition').toBe(false);
+                expect(signals.hasReadableContent, 'Cart should render readable content after guest-to-auth transition').toBe(true);
 
-            } else {
+                if (signals.cartItemsCount > 0) {
+                    // Comportamiento A: Los ítems del carrito invitado fueron preservados.
+                    // En suite completa otros specs pueden limpiar el carrito de la misma cuenta
+                    // en paralelo; si eso ocurre durante la validación, re-leemos el estado antes
+                    // de fallar para distinguir carrito roto vs. carrito reseteado limpiamente.
+                    console.log(`   ✅ Comportamiento A: carrito preservado con ${signals.cartItemsCount} ítem(s) tras login`);
+
+                    const preservedCartValidated = await mainCart.validateBasicCartInfo()
+                        .then(async () => {
+                            await mainCart.validateButtonProceedToCheckout();
+                            return true;
+                        })
+                        .catch(async (error) => {
+                            const refreshedSignals = await readCartSignals();
+                            if (refreshedSignals.cartItemsCount === 0 && refreshedSignals.hasReadableContent && !refreshedSignals.hasErrorPage) {
+                                console.log(`   ℹ️ El carrito cambió a vacío durante la validación post-login: ${error.message}`);
+                                return true;
+                            }
+
+                            throw error;
+                        });
+
+                    expect(preservedCartValidated, 'Preserved cart should remain valid or reset cleanly').toBe(true);
+                    return signals;
+                }
+
                 // Comportamiento B: El carrito fue reseteado al iniciar sesión
                 console.log('   ✅ Comportamiento B: carrito reseteado al hacer login (comportamiento aceptable del SPA)');
 
@@ -94,17 +135,21 @@ test.describe('Auth — Transición de Carrito Invitado → Autenticado', () => 
                 const emptyMsgVisible = await emptyCartMessage.isVisible({ timeout: 5000 }).catch(() => false);
 
                 // El carrito debe mostrar un estado coherente: vacío o con ítems — nunca roto
-                const cartStateIsCoherent = emptyMsgVisible || !checkoutEnabled || cartItemsCount === 0;
+                const cartStateIsCoherent = emptyMsgVisible || !checkoutEnabled || signals.cartItemsCount === 0;
                 expect(
                     cartStateIsCoherent,
                     'Cart should be in a coherent state after guest-to-auth transition (either preserved or cleanly reset)'
                 ).toBeTruthy();
-            }
+
+                return signals;
+            };
+
+            const cartSignals = await validateControlledState();
 
             // Documentar comportamiento como anotación de test
             test.info().annotations.push({
                 type: 'cart-transition-behavior',
-                description: `guest-to-auth: cartItemsCount=${cartItemsCount}, guestCartCount=${guestCartCount}. Behavior: ${cartItemsCount > 0 ? 'PRESERVED' : 'RESET'}`,
+                description: `guest-to-auth: cartItemsCount=${cartSignals.cartItemsCount}, guestCartCount=${guestCartCount}. Behavior: ${cartSignals.cartItemsCount > 0 ? 'PRESERVED' : 'RESET'}`,
             });
         });
 

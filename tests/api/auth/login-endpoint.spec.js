@@ -30,7 +30,7 @@ function normalizeStorefrontBaseUrl(rawUrl) {
 }
 
 test.describe('Login API', () => {
-  test('L01 - Login exitoso', async ({ request, page }) => {
+  test('@api @auth @login L01 - Login exitoso', async ({ request, page }) => {
     const loginEmail = process.env.API_LOGIN_EMAIL || process.env.EF_USER;
     const loginPassword = process.env.API_LOGIN_PASSWORD || process.env.EF_PASS;
     const legacyLoginUrl = resolveApiUrl('/v1/core/client/login', process.env.API_LOGIN_URL);

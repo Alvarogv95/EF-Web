@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
     await mainCart.clearCartIfPresent().catch(() => {});
 });
 
-test('@smoke should display main cart with product, delivery info and order summary', async ({ page, browserName }) => {
+test('@smoke @cart should display main cart with product, delivery info and order summary', async ({ page, browserName }) => {
     test.skip(browserName === 'firefox', 'Main cart smoke is currently unstable on firefox due to intermittent PDP/cart setup closures.');
     const mainCart = new MainCart(page);
     const secondaryCart = new SecondaryCart(page);
@@ -52,7 +52,7 @@ test('@smoke should display main cart with product, delivery info and order summ
 
 })
 
-test('@smoke product name and total is consistent between secondary and main cart', async ({ page, browserName }) => {
+test('@smoke @cart product name and total is consistent between secondary and main cart', async ({ page, browserName }) => {
     test.skip(browserName === 'firefox', 'Main cart smoke is currently unstable on firefox due to intermittent PDP/cart setup closures.');
     const mainCart = new MainCart(page);
     const secondaryCart = new SecondaryCart(page);
@@ -94,7 +94,7 @@ test('@smoke product name and total is consistent between secondary and main car
     await mainCart.deleteProduct()
 })
 
-test('@smoke should show the empty state after removing the only product from main cart', async ({ page, browserName }) => {
+test('@smoke @cart should show the empty state after removing the only product from main cart', async ({ page, browserName }) => {
     test.skip(browserName === 'firefox', 'Main cart smoke is currently unstable on firefox due to intermittent PDP/cart setup closures.');
     const mainCart = new MainCart(page);
     const secondaryCart = new SecondaryCart(page);

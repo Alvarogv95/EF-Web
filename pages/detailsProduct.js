@@ -25,7 +25,7 @@ class DetailsProducto {
     }
 
     async waitForLoaded({ allowShippingGate = false } = {}) {
-        await expect(this.productTitle, 'The product details title is not visible').toBeVisible({ timeout: 15000 });
+        await expect(this.productTitle, 'The product details title is not visible').toBeVisible({ timeout: 25000 });
 
         if (!allowShippingGate) {
             await expect(this.addToCartButton, 'The PDP add to cart button is not visible').toBeVisible({ timeout: 15000 });

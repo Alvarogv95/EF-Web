@@ -270,16 +270,21 @@ class Checkout {
         await scheduleOption.scrollIntoViewIfNeeded().catch(() => {});
 
         if (await scheduleOption.click({ timeout: 3000 }).then(() => true).catch(() => false)) {
-            return;
+            return true;
         }
 
         if (await scheduleOption.click({ force: true, timeout: 3000 }).then(() => true).catch(() => false)) {
-            return;
+            return true;
         }
 
         // En QA algunos horarios se renderizan como texto dentro de un control custom;
         // este fallback activa el control real que envuelve la opción disponible.
-        await scheduleOption.evaluate((element) => {
+        const scheduleHandle = await scheduleOption.elementHandle({ timeout: 3000 }).catch(() => null);
+        if (!scheduleHandle) {
+            return false;
+        }
+
+        await scheduleHandle.evaluate((element) => {
             const interactiveTarget = element.closest('button,label,[role="radio"],.v-selection-control,.cursor-pointer,[class*="cursor-pointer"]');
             const input = interactiveTarget?.querySelector?.('input[type="radio"], input[type="checkbox"]')
                 || element.parentElement?.querySelector?.('input[type="radio"], input[type="checkbox"]');
@@ -288,7 +293,9 @@ class Checkout {
             target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }));
             target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
             target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-        });
+        }).catch(() => {});
+        await scheduleHandle.dispose().catch(() => {});
+        return true;
     }
 
     async isDedicationStepActive() {
@@ -300,7 +307,11 @@ class Checkout {
 
     async isPaymentStepActive() {
         return await this.completePurchaseButton.isVisible().catch(() => false)
+            || await this.creditCardPaymentButton.isVisible().catch(() => false)
             || await this.oxxoPaymentButton.isVisible().catch(() => false)
+            || await this.paypalPaymentButton.isVisible().catch(() => false)
+            || await this.mercadoPagoPaymentButton.isVisible().catch(() => false)
+            || await this.speiPaymentButton.isVisible().catch(() => false)
             || await this.oxxoPaymentRadio.isVisible().catch(() => false);
     }
 
@@ -336,7 +347,10 @@ class Checkout {
                 continue;
             }
 
-            await this.clickScheduleOption(scheduleOption);
+            const scheduleClicked = await this.clickScheduleOption(scheduleOption);
+            if (!scheduleClicked) {
+                continue;
+            }
             await this.page.waitForTimeout(800);
             await this.clickVisibleNextButton('"Siguiente" button after selecting schedule');
 

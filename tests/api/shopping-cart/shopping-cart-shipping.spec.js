@@ -91,12 +91,12 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
         );
     });
 
-    test('SS01 - PUT with date=null (clear delivery date) returns 204', async () => {
+    test('@api @cart @location @shipping SS01 - PUT with date=null (clear delivery date) returns 204', async () => {
         const res = await clearDeliveryDate();
         expect(res.status(), 'PUT with date=null should return 204 No Content').toBe(204);
     });
 
-    test('SS02 - after PUT date=null, cart delivery_data.date is null', async () => {
+    test('@api @cart @location @shipping SS02 - after PUT date=null, cart delivery_data.date is null', async () => {
         // Este caso se vuelve autosuficiente: limpia la fecha antes de validar
         // para no depender de SS01 ni de como haya quedado el carrito en QA.
         const clearRes = await clearDeliveryDate();
@@ -123,7 +123,7 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
         ).toBeNull();
     });
 
-    test('SS03 - PUT with a valid future date returns 204', async () => {
+    test('@api @cart @location @shipping SS03 - PUT with a valid future date returns 204', async () => {
         // Use a date 7 days from now to avoid same-day scheduling restrictions
         const futureDate = new Date();
         futureDate.setDate(futureDate.getDate() + 7);
@@ -135,7 +135,7 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
         expect(res.status(), `PUT with date "${dateStr}" should return 204`).toBe(204);
     });
 
-    test('SS04 - after PUT with future date, cart reflects the selected date', async () => {
+    test('@api @cart @location @shipping SS04 - after PUT with future date, cart reflects the selected date', async () => {
         // Poll the cart up to ~3 s — the PUT write may not be instantly visible
         // on a subsequent GET due to server-side async processing.
         let cart;
@@ -157,7 +157,7 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
         ).toBe('string');
     });
 
-    test('SS05 - PUT without location body returns 4xx', async () => {
+    test('@api @cart @location @shipping SS05 - PUT without location body returns 4xx', async () => {
         const res = await sharedPage.request.put('/api/shopping-cart/shipping', {
             data: { date: null },
         });
@@ -168,7 +168,7 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
         expect(res.status()).toBeLessThan(500);
     });
 
-    test('SS06 - cleanup: clear delivery date back to null', async () => {
+    test('@api @cart @location @shipping SS06 - cleanup: clear delivery date back to null', async () => {
         const res = await sharedPage.request.put('/api/shopping-cart/shipping', {
             data: { date: null, location: { storeId, cityId } },
         });

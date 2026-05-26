@@ -132,7 +132,7 @@ async function getVisibleLines(page) {
 const RUN_ORDER_CANCEL_CONTRACT = process.env.RUN_ORDER_CANCEL_CONTRACT === 'true'
   || process.env.RUN_DESTRUCTIVE === 'true';
 
-test('@regression mis pedidos should cancel an order and remove cancel action after status changes', async ({ page, browserName }) => {
+test('@regression @orders @cancel mis pedidos should cancel an order and remove cancel action after status changes', async ({ page, browserName }) => {
   test.setTimeout(420000);
   test.skip(browserName !== 'chromium', 'Orders cancel contract is currently stabilized on chromium only.');
   test.skip(

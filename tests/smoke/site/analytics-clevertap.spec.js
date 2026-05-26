@@ -23,7 +23,7 @@ function isCleverTapUrl(url) {
 }
 
 test.describe('Analytics - CleverTap smoke', () => {
-  test('@smoke clevertap SDK should initialize on home when enabled', async ({ page }) => {
+  test('@smoke @site @analytics clevertap SDK should initialize on home when enabled', async ({ page }) => {
     test.setTimeout(45000);
 
     const response = await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -43,7 +43,7 @@ test.describe('Analytics - CleverTap smoke', () => {
     expect(sdkPresent, 'CleverTap SDK global object should be available').toBe(true);
   });
 
-  test('@smoke clevertap should accept nested custom event payload', async ({ page }) => {
+  test('@smoke @site @analytics clevertap should accept nested custom event payload', async ({ page }) => {
     test.setTimeout(45000);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle').catch(() => {});
@@ -74,7 +74,7 @@ test.describe('Analytics - CleverTap smoke', () => {
     expect(pushResult, 'Nested CleverTap custom event push should not throw').toBe('SUCCESS');
   });
 
-  test('@smoke clevertap should emit outbound traffic after event push', async ({ page }) => {
+  test('@smoke @site @analytics clevertap should emit outbound traffic after event push', async ({ page }) => {
     test.setTimeout(60000);
     let clevertapRequestDetected = false;
 

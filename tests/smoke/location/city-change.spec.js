@@ -12,7 +12,7 @@ test.describe('City Change Mid-Session', () => {
 
     // Spec 1: Valida el cambio de ciudad mid-session desde el propio catálogo,
     // usando el selector de ubicación del header, que hoy es la ruta más estable.
-    test('@smoke changing city mid-session updates catalog URL and shows products', async ({ page }) => {
+    test('@smoke @location changing city mid-session updates catalog URL and shows products', async ({ page }) => {
         test.setTimeout(60000);
         const locationSelector = new LocationSelector(page);
         const search = new Search(page);
@@ -48,7 +48,7 @@ test.describe('City Change Mid-Session', () => {
     // Spec 2: Valida que los catálogos de Monterrey y Guadalajara tienen URLs distintas
     // y que ambos devuelven productos visibles — asegurando que el contenido
     // de cada ciudad se sirve de forma independiente.
-    test('@smoke Monterrey and Guadalajara catalogs should have unique URLs and products', async ({ page, browser }) => {
+    test('@smoke @location Monterrey and Guadalajara catalogs should have unique URLs and products', async ({ page, browser }) => {
         test.setTimeout(60000);
         let monterreyUrl;
         let guadalajaraUrl;
@@ -97,7 +97,7 @@ test.describe('City Change Mid-Session', () => {
     // Spec 3: Cuando el usuario está en el catálogo y el UI expone un botón
     // para cambiar ciudad, al hacer clic abre el diálogo de ubicación con los
     // campos de estado y ciudad. Aquí validamos la apertura del shell del diálogo.
-    test('@smoke header location button should open city-change dialog', async ({ page }) => {
+    test('@smoke @location header location button should open city-change dialog', async ({ page }) => {
         test.setTimeout(60000);
         const locationSelector = new LocationSelector(page);
 

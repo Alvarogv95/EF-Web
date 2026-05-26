@@ -13,7 +13,7 @@ const DELIVERY_DATE_PLACEHOLDER = /^Fecha de entrega$/i;
 // 1) El control de fecha existe y responde.
 // 2) Si se selecciona fecha, deja de estar en placeholder.
 // 3) El resumen y total siguen visibles y con monto mayor a cero.
-test('@smoke should allow updating delivery date from main cart and keep totals available', async ({ page, browserName }) => {
+test('@smoke @cart @location @calendar @shipping should allow updating delivery date from main cart and keep totals available', async ({ page, browserName }) => {
   test.setTimeout(180000);
   test.skip(browserName === 'firefox', 'Main cart delivery-date smoke is currently unstable on firefox due to intermittent PDP/cart setup closures.');
 

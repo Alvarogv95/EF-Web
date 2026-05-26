@@ -236,6 +236,37 @@ class CatalogFilters {
         return prices;
     }
 
+    async getFirstNProductNames(n) {
+        // Toma los nombres visibles del listing en el orden renderizado para comparar ordenamientos.
+        const names = await this.page.evaluate((max) => {
+            const result = [];
+
+            const cards = Array.from(document.querySelectorAll('.d-flex.flex-column.ga-0.ga-md-1'));
+            for (const card of cards) {
+                const rect = card.getBoundingClientRect();
+                if (rect.width === 0 || rect.height === 0) {
+                    continue;
+                }
+
+                const nameNode = card.querySelector('.text-black-primary.text-truncate.text-ellipsis.body-1-regular');
+                const link = nameNode?.closest('a')?.getAttribute('href') || '';
+                const name = (nameNode?.textContent || '').replace(/\s+/g, ' ').trim();
+                if (!name || !link) {
+                    continue;
+                }
+
+                result.push(name);
+                if (result.length >= max) {
+                    break;
+                }
+            }
+
+            return result;
+        }, n);
+
+        return names;
+    }
+
     async waitForProductsToUpdate(previousCount) {
         return await expect
             .poll(async () => this.getProductCount(), { timeout: 7000 })
@@ -276,30 +307,25 @@ class CatalogFilters {
             return true;
         }
 
-        const clickLabel = async () => {
+        // Vuetify renderiza el input real dentro de un control custom. Clickeamos
+        // el contenedor del checkbox para evitar que un click forzado sobre el label
+        // atraviese el overlay y abra una card de producto del catalogo.
+        const selectionControl = checkbox.locator('xpath=ancestor::*[contains(@class,"v-selection-control")][1]');
+        await selectionControl.scrollIntoViewIfNeeded().catch(() => {});
+        await selectionControl.click({ timeout: 3000 }).catch(async () => {
             if (await exactLabel.isVisible().catch(() => false)) {
-                await exactLabel.click({ force: true, timeout: 3000 }).catch(() => {});
+                await exactLabel.click({ timeout: 3000 }).catch(() => {});
                 return;
             }
 
             if (await fallbackLabel.isVisible().catch(() => false)) {
-                await fallbackLabel.click({ force: true, timeout: 3000 }).catch(() => {});
+                await fallbackLabel.click({ timeout: 3000 }).catch(() => {});
             }
-        };
+        });
 
-        await clickLabel();
         let checked = await expect
             .poll(async () => checkbox.isChecked().catch(() => false), { timeout: 2000 })
             .toBeTruthy()
-            .then(() => true)
-            .catch(() => false);
-
-        if (checked) {
-            return true;
-        }
-
-        checked = await checkbox
-            .setChecked(true, { force: true, timeout: 3000 })
             .then(() => true)
             .catch(() => false);
 

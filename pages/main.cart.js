@@ -150,18 +150,18 @@ class MainCart {
   }
 
   async deleteProduct() {
-    const deleteButtonByTestId = this.page.getByTestId(t.cart.removeProduct).first();
+    await this.page.keyboard.press('Escape').catch(() => {});
+    await this.containerItem.scrollIntoViewIfNeeded().catch(() => {});
+    await this.containerItem.hover().catch(() => {});
+    await this.page.waitForTimeout(150);
+
+    const deleteButtonByTestId = this.containerItem.getByTestId(t.cart.removeProduct).first();
     const deleteButtonFallback = this.containerItem.locator('button').last();
     const hasTestIdDeleteButton = await deleteButtonByTestId.isVisible().catch(() => false);
     const deleteButton = hasTestIdDeleteButton ? deleteButtonByTestId : deleteButtonFallback;
 
-    await this.containerItem.scrollIntoViewIfNeeded().catch(() => {});
-    await this.containerItem.hover().catch(() => {});
-
     await expect(deleteButton, 'The delete icon in main cart is not visible').toBeVisible({ timeout: 5000 });
     await expect(deleteButton, 'The delete icon in main cart is not enabled').toBeEnabled({ timeout: 5000 });
-
-    await this.page.keyboard.press('Escape').catch(() => {});
 
     try {
       await deleteButton.click({ timeout: 5000 });
@@ -327,10 +327,18 @@ class MainCart {
 
         if (deliveryDateSelected) {
           await dateDialog.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
-          await expect(this.cartProceedToCheckoutButton, 'The checkout button is not enabled after date selection').toBeEnabled({ timeout: 5000 });
-          const checkoutNav = this.page.waitForURL(/\/checkout/, { timeout: 15000 }).catch(() => null);
-          await this.cartProceedToCheckoutButton.click();
-          await checkoutNav;
+          const checkoutButtonReady = await this.cartProceedToCheckoutButton
+            .isEnabled({ timeout: 5000 })
+            .catch(() => false);
+
+          if (checkoutButtonReady) {
+            const checkoutNav = this.page.waitForURL(/\/checkout/, { timeout: 15000 }).catch(() => null);
+            await this.cartProceedToCheckoutButton.click();
+            await checkoutNav;
+          } else {
+            console.log('⚠️ Checkout button was not available after date selection; collecting cart signals.');
+            await checkoutNavigation;
+          }
         } else {
           // If date selection did not complete, still let navigation settle to collect better signals.
           await checkoutNavigation;
@@ -346,9 +354,14 @@ class MainCart {
 
       if (!/\/checkout/.test(this.page.url())) {
         if (dateDialogHandled) {
-          // Date was already resolved — retrying the button would re-trigger the dialog.
-          // Go straight to direct navigation fallback.
-          console.log('⚠️ Date dialog was handled but checkout did not open. Trying direct navigation...');
+          const cartItemsAfterDateSelection = await this.containerItems.count().catch(() => 0);
+          if (cartItemsAfterDateSelection === 0) {
+            console.log('⚠️ Date dialog was handled but cart became empty; skipping direct checkout fallback.');
+          } else {
+            // Date was already resolved — retrying the button would re-trigger the dialog.
+            // Go straight to direct navigation fallback.
+            console.log('⚠️ Date dialog was handled but checkout did not open. Trying direct navigation...');
+          }
         } else {
           // No date dialog involved — safe to retry the button click once.
           console.log('⚠️ First checkout navigation attempt failed, retrying after short wait...');
@@ -362,7 +375,8 @@ class MainCart {
       }
 
       // Fallback: try navigating directly to /checkout if still not there.
-      if (!/\/checkout/.test(this.page.url())) {
+      const cartItemsBeforeDirectCheckout = await this.containerItems.count().catch(() => 0);
+      if (!/\/checkout/.test(this.page.url()) && cartItemsBeforeDirectCheckout > 0) {
         console.log('⚠️ Button click did not navigate to /checkout, trying direct navigation...');
         await this.page.goto('/checkout', { waitUntil: 'domcontentloaded' });
         await this.page.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(() => {});

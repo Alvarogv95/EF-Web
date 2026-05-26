@@ -36,7 +36,7 @@ function isHardErrorVisible(page) {
 
 test.describe('Clients auth guard smoke', () => {
   for (const targetPath of PROTECTED_CLIENTS_PATHS) {
-    test(`@smoke guest should not access protected route ${targetPath}`, async ({ page }) => {
+    test(`@smoke @clients guest should not access protected route ${targetPath}`, async ({ page }) => {
       test.setTimeout(60000);
       const loginPage = new LoginPage(page);
 

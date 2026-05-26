@@ -48,7 +48,7 @@ function parseAuthErrorFromCallbackUrl(callbackUrl) {
 }
 
 test.describe('Login API - Contraseña Incorrecta', () => {
-  test('L02 - Intento de login con contraseña incorrecta', async ({ request, page }) => {
+  test('@api @auth @login @password L02 - Intento de login con contraseña incorrecta', async ({ request, page }) => {
     const loginEmail = process.env.API_LOGIN_EMAIL || process.env.EF_USER;
     const wrongPassword = process.env.API_LOGIN_WRONG_PASSWORD || 'ContrasenaIncorrecta123';
     const legacyLoginUrl = resolveApiUrl('/v1/core/client/login', process.env.API_LOGIN_URL);

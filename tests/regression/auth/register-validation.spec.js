@@ -26,7 +26,7 @@ test.describe('Auth — Validaciones del formulario de Registro', () => {
   // ── Spec 1: Email ya registrado ────────────────────────────────────────
   // Intentar registrar un email que ya tiene cuenta debe mostrar un mensaje
   // de error específico y NO autenticar al usuario con la nueva cuenta.
-  test('@regression register with already-used email should show error and not authenticate', async ({ page }) => {
+  test('@regression @auth @register register with already-used email should show error and not authenticate', async ({ page }) => {
     test.setTimeout(90000);
 
     test.skip(
@@ -102,7 +102,7 @@ test.describe('Auth — Validaciones del formulario de Registro', () => {
   // ── Spec 2: Email con formato inválido ─────────────────────────────────
   // El formulario debe validar el formato del email antes de hacer un request
   // al servidor. Un email sin "@" debe mostrar error de validación.
-  test('@regression register with invalid email format should show client-side validation', async ({ page }) => {
+  test('@regression @auth @register register with invalid email format should show client-side validation', async ({ page }) => {
     test.setTimeout(90000);
 
     const registerPage = new RegisterPage(page);
@@ -164,7 +164,7 @@ test.describe('Auth — Validaciones del formulario de Registro', () => {
   // El formulario no debe permitir el submit si los campos obligatorios
   // están vacíos. Valida que el botón queda deshabilitado o la validación
   // bloquea la acción.
-  test('@regression submit with empty required fields should be blocked', async ({ page }) => {
+  test('@regression @auth @register submit with empty required fields should be blocked', async ({ page }) => {
     test.setTimeout(90000);
 
     const registerPage = new RegisterPage(page);
@@ -218,7 +218,7 @@ test.describe('Auth — Validaciones del formulario de Registro', () => {
 // para iniciar sesión posteriormente como cualquier otra cuenta del sistema.
 test.describe('Auth — Registro → Logout → Login con cuenta nueva', () => {
 
-  test('@regression newly registered account should be usable for subsequent logins', async ({ page }) => {
+  test('@regression @auth @register newly registered account should be usable for subsequent logins', async ({ page }) => {
     test.setTimeout(180000);
 
     const registerPage = new RegisterPage(page);

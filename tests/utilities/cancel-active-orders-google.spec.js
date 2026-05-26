@@ -27,7 +27,7 @@ test.describe('Utility — Cancel Active Orders with Google OAuth', () => {
         test.use({ storageState: GOOGLE_AUTH });
     }
 
-    test('@utility cancel all active orders with google oauth', async ({ page }) => {
+    test('@utility @orders @cancel cancel all active orders with google oauth', async ({ page }) => {
         test.setTimeout(300000); // 5 min — large order history can take time
         test.skip(
             !RUN_UTILITIES,

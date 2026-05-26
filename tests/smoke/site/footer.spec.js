@@ -40,7 +40,7 @@ test.describe('Footer', () => {
     // Spec 1: Valida que el footer sea visible en el catálogo y que sus 4 secciones
     // principales ("Ayuda e información", "Acerca de nosotros", "Mi pedido", "Contáctanos")
     // estén presentes tras hacer scroll hasta él.
-    test('@smoke footer should be visible with all section titles', async ({ page }) => {
+    test('@smoke @site @footer footer should be visible with all section titles', async ({ page }) => {
         test.setTimeout(60000);
         const footer = new Footer(page);
 
@@ -62,7 +62,7 @@ test.describe('Footer', () => {
     // Spec 2: Valida que todos los links de información del footer tengan el href
     // correcto apuntando al dominio de enviaflores.com — garantizando que ningún
     // deploy rompa los enlaces de ayuda/FAQ críticos para el usuario.
-    test('@smoke footer info links should have correct hrefs', async ({ page }) => {
+    test('@smoke @site @footer footer info links should have correct hrefs', async ({ page }) => {
         test.setTimeout(60000);
         const footer = new Footer(page);
 
@@ -87,7 +87,7 @@ test.describe('Footer', () => {
 
     // Spec 3: Valida que los 5 links de redes sociales (WhatsApp, Instagram, Facebook,
     // TikTok, Twitter/X) estén presentes en el footer con sus URLs correctas.
-    test('@smoke footer social links should all be present', async ({ page }) => {
+    test('@smoke @site @footer footer social links should all be present', async ({ page }) => {
         test.setTimeout(60000);
         const footer = new Footer(page);
 
@@ -105,7 +105,7 @@ test.describe('Footer', () => {
     // Spec 4: Valida que el footer es consistente en distintas páginas del sitio
     // (catálogo, home). El footer debe ser idéntico en estructura — su contenido
     // no debe cambiar según la sección en que se encuentre el usuario.
-    test('@smoke footer should be consistent across catalog and home pages', async ({ page }) => {
+    test('@smoke @site @footer footer should be consistent across catalog and home pages', async ({ page }) => {
         test.setTimeout(90000);
         const footer = new Footer(page);
 

@@ -448,7 +448,7 @@ async function advanceCheckoutToPayment(page, checkout) {
 // 1) Aplicar cupón válido en carrito.
 // 2) Llegar a pago OXXO y validar subtotal, descuento, envío y total final antes de comprar.
 // 3) Completar compra y validar consistencia de total final (y desglose cuando esté visible).
-test('@regression coupon + oxxo totals contract should remain consistent before and after purchase', async ({ page }) => {
+test('@regression @payments @purchase @checkout @coupon coupon + oxxo totals contract should remain consistent before and after purchase', async ({ page }) => {
   test.setTimeout(420000);
 
   const email = process.env.EF_USER;

@@ -120,7 +120,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
 
     // ─── PM01 – top-level structure ──────────────────────────────────────────
 
-    test('PM01 - GET returns 200 with all top-level sections', async () => {
+    test('@api @checkout @payments PM01 - GET returns 200 with all top-level sections', async () => {
         expect(paymentBody, 'Response should have "installmentOptions"').toHaveProperty('installmentOptions');
         expect(paymentBody, 'Response should have "methods"').toHaveProperty('methods');
         expect(paymentBody, 'Response should have "methodsTypes"').toHaveProperty('methodsTypes');
@@ -130,7 +130,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
 
     // ─── PM02 – installmentOptions ───────────────────────────────────────────
 
-    test('PM02 - installmentOptions.count matches items array length', async () => {
+    test('@api @checkout @payments PM02 - installmentOptions.count matches items array length', async () => {
         const { installmentOptions } = paymentBody;
 
         expect(typeof installmentOptions.count, 'installmentOptions.count should be a number').toBe('number');
@@ -139,7 +139,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
         expect(installmentOptions.items.length, 'items.length should equal count').toBe(installmentOptions.count);
     });
 
-    test('PM03 - first installment option is "Pago de contado" (payments_quantity = 1)', async () => {
+    test('@api @checkout @payments PM03 - first installment option is "Pago de contado" (payments_quantity = 1)', async () => {
         const first = paymentBody.installmentOptions.items[0];
 
         expect(first, 'First option should have payments_quantity').toHaveProperty('payments_quantity');
@@ -148,7 +148,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
         expect(first.description.length, 'description should not be empty').toBeGreaterThan(0);
     });
 
-    test('PM04 - each installment option has required fields with correct types', async () => {
+    test('@api @checkout @payments PM04 - each installment option has required fields with correct types', async () => {
         for (const option of paymentBody.installmentOptions.items) {
             expect(option, 'Option should have payments_quantity').toHaveProperty('payments_quantity');
             expect(option, 'Option should have description').toHaveProperty('description');
@@ -173,7 +173,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
 
     // ─── PM05 – per-method item shape ────────────────────────────────────────
 
-    test('PM05 - each payment method item has id, type, image, bank and cybersource', async () => {
+    test('@api @checkout @payments PM05 - each payment method item has id, type, image, bank and cybersource', async () => {
         // Collect all method items across all installment options (deduplicated by id)
         const seen = new Set();
         const methodItems = [];
@@ -213,7 +213,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
 
     // ─── PM06 – methods flat catalog ─────────────────────────────────────────
 
-    test('PM06 - methods flat catalog has numeric keys and valid method objects', async () => {
+    test('@api @checkout @payments PM06 - methods flat catalog has numeric keys and valid method objects', async () => {
         const { methods } = paymentBody;
 
         expect(typeof methods, 'methods should be an object').toBe('object');
@@ -231,7 +231,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
 
     // ─── PM07 – methodsTypes array ───────────────────────────────────────────
 
-    test('PM07 - methodsTypes is a non-empty array of known payment type strings', async () => {
+    test('@api @checkout @payments PM07 - methodsTypes is a non-empty array of known payment type strings', async () => {
         const { methodsTypes } = paymentBody;
 
         expect(Array.isArray(methodsTypes), 'methodsTypes should be an array').toBe(true);
@@ -248,7 +248,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
 
     // ─── PM08 – cybersourceConfig ─────────────────────────────────────────────
 
-    test('PM08 - cybersourceConfig has merchants list and orgID', async () => {
+    test('@api @checkout @payments PM08 - cybersourceConfig has merchants list and orgID', async () => {
         const { cybersourceConfig } = paymentBody;
 
         expect(cybersourceConfig, 'cybersourceConfig should have "merchants"').toHaveProperty('merchants');
@@ -267,7 +267,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
 
     // ─── PM09 – meta_data ────────────────────────────────────────────────────
 
-    test('PM09 - meta_data has notifications, server, client_hashed_id and is_new_customer', async () => {
+    test('@api @checkout @payments PM09 - meta_data has notifications, server, client_hashed_id and is_new_customer', async () => {
         const { meta_data } = paymentBody;
 
         expect(meta_data, 'meta_data should have "notifications"').toHaveProperty('notifications');
@@ -288,7 +288,7 @@ test.describe.serial('Checkout Payment Method API — /api/checkout/payment-meth
 
     // ─── PM10 – anonymous access ─────────────────────────────────────────────
 
-    test('PM10 - anonymous GET returns 4xx or 5xx (endpoint requires auth)', async ({ request }) => {
+    test('@api @checkout @payments PM10 - anonymous GET returns 4xx or 5xx (endpoint requires auth)', async ({ request }) => {
         // Call the endpoint without any session cookies — should NOT return 200
         const res = await request.get(ENDPOINT);
 

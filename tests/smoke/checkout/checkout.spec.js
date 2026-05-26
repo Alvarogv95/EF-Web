@@ -12,7 +12,7 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 // 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
 
-test('@smoke should render checkout UI correctly', async ({ page, browserName }) => {
+test('@smoke @checkout should render checkout UI correctly', async ({ page, browserName }) => {
     // El flujo incluye login, limpieza de carrito, alta de producto y navegacion a checkout.
     // En suite completa el sitio puede tardar mas por carga, por eso damos margen extra.
     test.setTimeout(120000);

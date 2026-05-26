@@ -341,7 +341,7 @@ async function completeDeliverySelectionWithTimeout(home, state, city, timeoutMs
 // Contrato estricto OXXO post-compra:
 // validar que la pantalla después de "Completar compra" conserve y muestre
 // fecha, horario, monto y número de referencia consistentes.
-test('@regression oxxo confirmation contract should show reference, amount, date and schedule', async ({ page, browserName }) => {
+test('@regression @payments @purchase @checkout oxxo confirmation contract should show reference, amount, date and schedule', async ({ page, browserName }) => {
   test.setTimeout(300000);
   test.skip(browserName !== 'chromium', 'OXXO confirmation contract is currently stabilized on chromium only.');
 

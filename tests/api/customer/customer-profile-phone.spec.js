@@ -74,14 +74,14 @@ test.describe.serial('Customer Profile Phone API — /api/customer/profile/phone
 
     // ─── PP01 – top-level structure ───────────────────────────────────────────
 
-    test('PP01 - GET returns 200 with phone_number and lada fields', async () => {
+    test('@api @clients @profile PP01 - GET returns 200 with phone_number and lada fields', async () => {
         expect(phoneBody, 'Response should have "phone_number"').toHaveProperty('phone_number');
         expect(phoneBody, 'Response should have "lada"').toHaveProperty('lada');
     });
 
     // ─── PP02 – phone_number format ───────────────────────────────────────────
 
-    test('PP02 - phone_number is a non-empty digit string', async () => {
+    test('@api @clients @profile PP02 - phone_number is a non-empty digit string', async () => {
         const { phone_number } = phoneBody;
 
         expect(typeof phone_number, 'phone_number should be a string').toBe('string');
@@ -95,7 +95,7 @@ test.describe.serial('Customer Profile Phone API — /api/customer/profile/phone
 
     // ─── PP03 – phone_number length matches lada.number_length ───────────────
 
-    test('PP03 - phone_number digit count matches lada.number_length', async () => {
+    test('@api @clients @profile PP03 - phone_number digit count matches lada.number_length', async () => {
         const { phone_number, lada } = phoneBody;
 
         expect(
@@ -106,7 +106,7 @@ test.describe.serial('Customer Profile Phone API — /api/customer/profile/phone
 
     // ─── PP04 – lada object shape ─────────────────────────────────────────────
 
-    test('PP04 - lada has lada code, abbreviation, country, number_length and image', async () => {
+    test('@api @clients @profile PP04 - lada has lada code, abbreviation, country, number_length and image', async () => {
         const { lada } = phoneBody;
 
         expect(lada, 'lada should have "lada"').toHaveProperty('lada');
@@ -118,7 +118,7 @@ test.describe.serial('Customer Profile Phone API — /api/customer/profile/phone
 
     // ─── PP05 – lada code format ──────────────────────────────────────────────
 
-    test('PP05 - lada.lada matches international dial-code format (+digits)', async () => {
+    test('@api @clients @profile PP05 - lada.lada matches international dial-code format (+digits)', async () => {
         expect(
             phoneBody.lada.lada,
             `lada code "${phoneBody.lada.lada}" should match +<digits>`
@@ -127,7 +127,7 @@ test.describe.serial('Customer Profile Phone API — /api/customer/profile/phone
 
     // ─── PP06 – abbreviation format ───────────────────────────────────────────
 
-    test('PP06 - lada.abbreviation is a 2-letter uppercase ISO country code', async () => {
+    test('@api @clients @profile PP06 - lada.abbreviation is a 2-letter uppercase ISO country code', async () => {
         expect(
             phoneBody.lada.abbreviation,
             `abbreviation "${phoneBody.lada.abbreviation}" should be 2 uppercase letters`
@@ -136,7 +136,7 @@ test.describe.serial('Customer Profile Phone API — /api/customer/profile/phone
 
     // ─── PP07 – image URL ─────────────────────────────────────────────────────
 
-    test('PP07 - lada.image has type "url" and a valid flagcdn.com content URL', async () => {
+    test('@api @clients @profile PP07 - lada.image has type "url" and a valid flagcdn.com content URL', async () => {
         const { image } = phoneBody.lada;
 
         expect(image, 'image should have "type"').toHaveProperty('type');
@@ -150,7 +150,7 @@ test.describe.serial('Customer Profile Phone API — /api/customer/profile/phone
 
     // ─── PP08 – anonymous access ──────────────────────────────────────────────
 
-    test('PP08 - anonymous GET returns 4xx or 5xx (endpoint requires auth)', async ({ request }) => {
+    test('@api @clients @profile PP08 - anonymous GET returns 4xx or 5xx (endpoint requires auth)', async ({ request }) => {
         const res = await request.get(ENDPOINT);
         expect(
             res.status(),

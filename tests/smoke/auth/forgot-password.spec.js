@@ -18,7 +18,7 @@ test.describe('Recuperación de Contraseña (UI)', () => {
     // Al hacer click, el login dialog es reemplazado por el dialog de "Restablecer
     // contraseña" con un campo de correo y el botón "Enviar enlace".
     // Valida que el flujo de recuperación es accesible desde el punto de entrada de login.
-    test('@smoke forgot password link opens reset dialog', async ({ page }) => {
+    test('@smoke @auth @password forgot password link opens reset dialog', async ({ page }) => {
         test.setTimeout(60000);
         const loginPage = new LoginPage(page);
 
@@ -71,7 +71,7 @@ test.describe('Recuperación de Contraseña (UI)', () => {
     // cierra el dialog silenciosamente (sin mensaje de confirmación — comportamiento de
     // seguridad: el SPA no revela si el email existe o no). Valida que no aparece un
     // error y que el usuario no es redirigido a un estado de fallo.
-    test('@smoke submitting reset form with registered email closes dialog silently', async ({ page }) => {
+    test('@smoke @auth @password submitting reset form with registered email closes dialog silently', async ({ page }) => {
         test.setTimeout(60000);
         const loginPage = new LoginPage(page);
 
@@ -116,7 +116,7 @@ test.describe('Recuperación de Contraseña (UI)', () => {
     // el mismo dialog de error "No encontramos este correo" que aparece en el login
     // (flujo compartido del SPA). Valida que el usuario recibe feedback claro y tiene
     // la opción de reintentar o crear una cuenta.
-    test('@smoke submitting reset form with unregistered email shows error dialog', async ({ page }) => {
+    test('@smoke @auth @password submitting reset form with unregistered email shows error dialog', async ({ page }) => {
         test.setTimeout(60000);
         const loginPage = new LoginPage(page);
 
@@ -171,7 +171,7 @@ test.describe('Recuperación de Contraseña (UI)', () => {
     // Correo vacío o malformado (sin @) muestra el campo en estado de error (v-field--error)
     // sin hacer un request al servidor. El botón "Enviar enlace" no está deshabilitado,
     // pero la validación del SPA bloquea el envío.
-    test('@smoke reset form validates email field before submission', async ({ page }) => {
+    test('@smoke @auth @password reset form validates email field before submission', async ({ page }) => {
         test.setTimeout(60000);
         const loginPage = new LoginPage(page);
 

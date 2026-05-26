@@ -20,7 +20,7 @@ test.describe('404 / Not Found Page', () => {
     // Spec 1: Desde la página 404 el usuario puede regresar al catálogo principal.
     // Valida que exista al menos un CTA o link de regreso navegable que lleve
     // a una ruta válida con productos visibles.
-    test('@smoke 404 page should offer a way to navigate back to the catalog', async ({ page }) => {
+    test('@smoke @catalog @not-found 404 page should offer a way to navigate back to the catalog', async ({ page }) => {
         test.setTimeout(60000);
 
         const notFoundTitle = page.getByText(/Esta p[aá]gina no existe/i);
@@ -63,7 +63,7 @@ test.describe('404 / Not Found Page', () => {
 
     // Spec 2: Las múltiples rutas inválidas conocidas siempre muestran 404.
     // Itera sobre el array INVALID_URLS para garantizar cobertura de rutas variadas.
-    test('@smoke all known invalid URLs should consistently show 404 page', async ({ page }) => {
+    test('@smoke @catalog @not-found all known invalid URLs should consistently show 404 page', async ({ page }) => {
         test.setTimeout(90000);
         const notFoundTitle = page.getByText(/Esta p[aá]gina no existe/i);
 

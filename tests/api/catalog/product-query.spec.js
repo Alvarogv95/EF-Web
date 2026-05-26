@@ -57,7 +57,7 @@ async function queryProducts(request, overrides = {}) {
 
 test.describe('Product Query API - /api/product/query', () => {
 
-    test('PQ01 - GET returns 200 with expected pagination structure', async ({ request }) => {
+    test('@api @catalog PQ01 - GET returns 200 with expected pagination structure', async ({ request }) => {
         const body = await queryProducts(request);
 
         expect(body, 'Response should have "page_number"').toHaveProperty('page_number');
@@ -73,14 +73,14 @@ test.describe('Product Query API - /api/product/query', () => {
         expect(Array.isArray(body.items), 'items should be an array').toBe(true);
     });
 
-    test('PQ02 - items array length matches items_per_page (or remaining count)', async ({ request }) => {
+    test('@api @catalog PQ02 - items array length matches items_per_page (or remaining count)', async ({ request }) => {
         const body = await queryProducts(request, { items_per_page: '5' });
 
         expect(body.items.length, 'items.length should be <= items_per_page').toBeLessThanOrEqual(5);
         expect(body.items.length, 'items array should not be empty').toBeGreaterThan(0);
     });
 
-    test('PQ03 - total_count is positive and total_pages is consistent', async ({ request }) => {
+    test('@api @catalog PQ03 - total_count is positive and total_pages is consistent', async ({ request }) => {
         const body = await queryProducts(request);
 
         expect(body.total_count, 'total_count should be > 0').toBeGreaterThan(0);
@@ -90,7 +90,7 @@ test.describe('Product Query API - /api/product/query', () => {
         expect(body.total_pages, 'total_pages should equal ceil(total_count / items_per_page)').toBe(expectedPages);
     });
 
-    test('PQ04 - each product has required fields with correct types', async ({ request }) => {
+    test('@api @catalog PQ04 - each product has required fields with correct types', async ({ request }) => {
         const body = await queryProducts(request, { items_per_page: '5' });
 
         for (const product of body.items) {
@@ -113,7 +113,7 @@ test.describe('Product Query API - /api/product/query', () => {
         }
     });
 
-    test('PQ05 - product price > 0, discount >= 0 and currency is MXN', async ({ request }) => {
+    test('@api @catalog PQ05 - product price > 0, discount >= 0 and currency is MXN', async ({ request }) => {
         const body = await queryProducts(request, { items_per_page: '5' });
 
         for (const product of body.items) {
@@ -123,7 +123,7 @@ test.describe('Product Query API - /api/product/query', () => {
         }
     });
 
-    test('PQ06 - each product has at least one picture with valid image content', async ({ request }) => {
+    test('@api @catalog PQ06 - each product has at least one picture with valid image content', async ({ request }) => {
         const body = await queryProducts(request, { items_per_page: '5' });
 
         for (const product of body.items) {
@@ -138,7 +138,7 @@ test.describe('Product Query API - /api/product/query', () => {
         }
     });
 
-    test('PQ07 - page 2 returns a different set of products from page 1', async ({ request }) => {
+    test('@api @catalog PQ07 - page 2 returns a different set of products from page 1', async ({ request }) => {
         const page1 = await queryProducts(request, { page_number: '1', items_per_page: '5' });
         const page2 = await queryProducts(request, { page_number: '2', items_per_page: '5' });
 
@@ -153,7 +153,7 @@ test.describe('Product Query API - /api/product/query', () => {
         expect(overlap.length, 'Page 2 should not contain products from page 1').toBe(0);
     });
 
-    test('PQ08 - without store/city params returns 422', async ({ request }) => {
+    test('@api @catalog PQ08 - without store/city params returns 422', async ({ request }) => {
         const res = await request.get(ENDPOINT);
         expect(
             res.status(),

@@ -52,7 +52,7 @@ async function clickSafe(locator) {
 // Objetivo:
 // Validar flujo comercial guiado:
 // login + home + carrito + checkout (telefono -> direccion -> horario -> dedicatoria).
-test('@smoke home to cart flow after dismissing notifications modal', async ({ page, browserName }) => {
+test('@smoke @home home to cart flow after dismissing notifications modal', async ({ page, browserName }) => {
   test.setTimeout(240000);
   test.skip(browserName !== 'chromium', 'Home-to-checkout notifications-modal smoke is currently stabilized on chromium only.');
   const loginPage = new LoginPage(page);

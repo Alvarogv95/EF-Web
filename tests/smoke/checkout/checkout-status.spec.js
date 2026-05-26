@@ -18,7 +18,7 @@ const { test, expect } = require('@playwright/test');
  * - No intenta validar todas las variantes de estado del pedido.
  */
 test.describe('Checkout status smoke', () => {
-  test('@smoke checkout status page renders with valid order id', async ({ page }) => {
+  test('@smoke @checkout checkout status page renders with valid order id', async ({ page }) => {
     test.setTimeout(60000);
 
     const orderId = process.env.CHECKOUT_STATUS_ORDER_ID;
@@ -61,7 +61,7 @@ test.describe('Checkout status smoke', () => {
     });
   });
 
-  test('@smoke checkout status handles invalid order id gracefully', async ({ page }) => {
+  test('@smoke @checkout checkout status handles invalid order id gracefully', async ({ page }) => {
     test.setTimeout(45000);
 
     // Caso negativo controlado: route con id inexistente.

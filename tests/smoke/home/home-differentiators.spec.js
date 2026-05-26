@@ -26,7 +26,7 @@ const SELECTORS = {
 const EXPECTED_DIFFERENTIATORS = 3;
 
 test.describe('Home differentiators smoke', () => {
-  test('@smoke differentiators block should render all critical elements', async ({ page }) => {
+  test('@smoke @home differentiators block should render all critical elements', async ({ page }) => {
     test.setTimeout(60000);
 
     await test.step('open home and wait for marketing content', async () => {

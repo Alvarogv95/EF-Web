@@ -18,6 +18,10 @@ function generateRecipientName() {
   return `QA Perfil Direccion ${Date.now()}`;
 }
 
+function generateUpdatedRecipientName() {
+  return `QA Perfil Direccion Editada ${Date.now()}`;
+}
+
 function generatePhone10Digits() {
   const ladaPrefix = '81';
   const remainingDigits = Math.floor(Math.random() * 100_000_000)
@@ -133,9 +137,26 @@ async function submitAddressForm(page) {
     }
 
     const formStillVisible = await page.getByText(/Nuevo destinatario/i).first().isVisible().catch(() => false);
+    const editFormStillVisible = await page.getByText(/Edita la direcci[oó]n/i).first().isVisible().catch(() => false);
     const continueStillVisible = await continueButton.isVisible().catch(() => false);
-    if (!formStillVisible || !continueStillVisible) {
+    if (!formStillVisible && !editFormStillVisible) {
       break;
+    }
+
+    if (continueStillVisible) {
+      // En el modal de edicion QA puede aceptar focus/click visualmente sin disparar submit.
+      // Reintentamos con click DOM antes de concluir que el flujo no emitio request.
+      const retryResponse = page.waitForResponse(
+        response => response.url().includes('/api/customer/address') && response.request().method() !== 'GET',
+        { timeout: 7000 }
+      ).catch(() => null);
+      await continueButton.evaluate((element) => element.click()).catch(() => {});
+      await confirmAddressIfPrompted(page);
+
+      const responseAfterDomClick = await retryResponse;
+      if (responseAfterDomClick) {
+        return responseAfterDomClick;
+      }
     }
 
     await page.waitForTimeout(1000);
@@ -261,8 +282,8 @@ async function deleteCreatedAddressIfPossible(page, recipientName) {
 }
 
 test.describe('Clients Address Management', () => {
-  test('@regression clients address page should create a new shipping address', async ({ page }) => {
-    test.setTimeout(120000);
+  test('@regression @clients @addresses clients address page should create, edit and delete a shipping address', async ({ page }) => {
+    test.setTimeout(180000);
 
     test.skip(
       !process.env.EF_USER || !process.env.EF_PASS,
@@ -270,6 +291,7 @@ test.describe('Clients Address Management', () => {
     );
 
     const recipientName = generateRecipientName();
+    const updatedRecipientName = generateUpdatedRecipientName();
     const recipientPhone = generatePhone10Digits();
 
     await test.step('autenticar usuario y abrir direcciones de envio', async () => {
@@ -306,10 +328,41 @@ test.describe('Clients Address Management', () => {
       await expect(page.getByText(new RegExp(ADDRESS_ZIP, 'i')).first()).toBeVisible({ timeout: 10000 });
     });
 
-    await test.step('limpiar direccion QA creada si el UI expone accion de borrado', async () => {
-      // Evitamos acumular direcciones de prueba; si la UI no expone borrar, el alta ya quedo validada.
+    await test.step('editar la direccion creada desde la tarjeta del perfil', async () => {
+      // Abrimos la accion de editar sobre la tarjeta recien creada y cambiamos el destinatario.
       await closeVisibleDialog(page).catch(() => {});
-      await deleteCreatedAddressIfPossible(page, recipientName);
+      await gotoPath(page, '/clients/address');
+      await searchAddressByRecipient(page, recipientName);
+
+      const recipientText = page.getByText(new RegExp(recipientName, 'i')).first();
+      await expect(recipientText, 'Created address should be visible before editing').toBeVisible({ timeout: 15000 });
+
+      const addressCard = recipientText.locator('xpath=ancestor::*[.//button][1]');
+      const editButton = addressCard
+        .getByRole('button', { name: /editar/i })
+        .first()
+        .or(addressCard.locator('button:has(.mdi-pencil), button:has(.mdi-pencil-outline), button').first());
+
+      await expect(editButton, 'Address card should expose an edit action').toBeVisible({ timeout: 10000 });
+      await clickSafe(editButton);
+
+      const nameInput = page.getByRole('textbox', { name: /Nombre y apellido/i }).first();
+      await expect(nameInput, 'Address edit form should expose recipient name input').toBeVisible({ timeout: 15000 });
+      await nameInput.fill(updatedRecipientName);
+
+      const saveResponse = await submitAddressForm(page);
+      expect(saveResponse.status(), 'Address update request should not return server/client error').toBeLessThan(400);
+
+      await waitForAddressInList(page, updatedRecipientName);
+      await expect(page.getByText(new RegExp(recipientName, 'i')).first()).toBeHidden({ timeout: 10000 }).catch(() => {});
+    });
+
+    await test.step('eliminar la direccion editada y validar que ya no se liste', async () => {
+      // Cerramos el ciclo CRUD eliminando la direccion QA para no dejar basura en la cuenta.
+      await closeVisibleDialog(page).catch(() => {});
+      await deleteCreatedAddressIfPossible(page, updatedRecipientName);
+      await searchAddressByRecipient(page, updatedRecipientName);
+      await expect(page.getByText(new RegExp(updatedRecipientName, 'i')).first()).toBeHidden({ timeout: 15000 });
     });
   });
 });

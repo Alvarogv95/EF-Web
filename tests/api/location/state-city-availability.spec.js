@@ -18,7 +18,7 @@ async function getAvailabilityJson(request) {
 
 test.describe('State-City Availability API - /api/state-city/availability', () => {
 
-    test('SA01 - GET returns 200 with expected top-level structure', async ({ request }) => {
+    test('@api @location SA01 - GET returns 200 with expected top-level structure', async ({ request }) => {
         const body = await getAvailabilityJson(request);
 
         expect(body, 'Response should have "alphabetical_ordered"').toHaveProperty('alphabetical_ordered');
@@ -26,7 +26,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         expect(body, 'Response should have "meta_data"').toHaveProperty('meta_data');
     });
 
-    test('SA02 - alphabetical_ordered contains all 32 Mexican states', async ({ request }) => {
+    test('@api @location SA02 - alphabetical_ordered contains all 32 Mexican states', async ({ request }) => {
         const { alphabetical_ordered } = await getAvailabilityJson(request);
 
         expect(alphabetical_ordered, 'alphabetical_ordered should have "count"').toHaveProperty('count');
@@ -45,7 +45,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         ).toBe(alphabetical_ordered.count);
     });
 
-    test('SA03 - best_sellers_ordered has valid count and matching items length', async ({ request }) => {
+    test('@api @location SA03 - best_sellers_ordered has valid count and matching items length', async ({ request }) => {
         const { best_sellers_ordered } = await getAvailabilityJson(request);
 
         expect(best_sellers_ordered, 'best_sellers_ordered should have "count"').toHaveProperty('count');
@@ -64,7 +64,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         ).toBe(best_sellers_ordered.count);
     });
 
-    test('SA04 - best_sellers_ordered is a subset of all states', async ({ request }) => {
+    test('@api @location SA04 - best_sellers_ordered is a subset of all states', async ({ request }) => {
         const { alphabetical_ordered, best_sellers_ordered } = await getAvailabilityJson(request);
 
         expect(
@@ -73,7 +73,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         ).toBeLessThanOrEqual(alphabetical_ordered.count);
     });
 
-    test('SA05 - each state item has required fields with correct types', async ({ request }) => {
+    test('@api @location SA05 - each state item has required fields with correct types', async ({ request }) => {
         const { alphabetical_ordered } = await getAvailabilityJson(request);
 
         for (const state of alphabetical_ordered.items) {
@@ -91,7 +91,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         }
     });
 
-    test('SA06 - each city item has required fields with correct types', async ({ request }) => {
+    test('@api @location SA06 - each city item has required fields with correct types', async ({ request }) => {
         const { alphabetical_ordered } = await getAvailabilityJson(request);
 
         // Validate cities from first 5 states to keep the test fast
@@ -119,7 +119,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         }
     });
 
-    test('SA07 - city destination type is "url" and content starts with /florerias-', async ({ request }) => {
+    test('@api @location SA07 - city destination type is "url" and content starts with /florerias-', async ({ request }) => {
         const { alphabetical_ordered } = await getAvailabilityJson(request);
 
         const stateSample = alphabetical_ordered.items.slice(0, 5);
@@ -139,7 +139,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         }
     });
 
-    test('SA08 - each state cities alphabetical count >= best_sellers count', async ({ request }) => {
+    test('@api @location SA08 - each state cities alphabetical count >= best_sellers count', async ({ request }) => {
         const { alphabetical_ordered } = await getAvailabilityJson(request);
 
         for (const state of alphabetical_ordered.items) {
@@ -163,7 +163,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         }
     });
 
-    test('SA09 - city ids are unique within a state alphabetical list', async ({ request }) => {
+    test('@api @location SA09 - city ids are unique within a state alphabetical list', async ({ request }) => {
         const { alphabetical_ordered } = await getAvailabilityJson(request);
 
         for (const state of alphabetical_ordered.items) {
@@ -176,7 +176,7 @@ test.describe('State-City Availability API - /api/state-city/availability', () =
         }
     });
 
-    test('SA10 - meta_data has expected fields', async ({ request }) => {
+    test('@api @location SA10 - meta_data has expected fields', async ({ request }) => {
         const { meta_data } = await getAvailabilityJson(request);
 
         expect(meta_data, 'meta_data should have "notifications"').toHaveProperty('notifications');

@@ -48,7 +48,7 @@ function buildProviderSuite(providerName, authFile) {
     }
 
     test(
-      `@regression ${providerName.toLowerCase()} oauth session should restore and allow logout`,
+      `@regression @auth @login ${providerName.toLowerCase()} oauth session should restore and allow logout`,
       async ({ page }) => {
         test.setTimeout(120000);
 

@@ -32,7 +32,7 @@ const BANNERS = [
 
 test.describe('Home banners smoke', () => {
   for (const bannerConfig of BANNERS) {
-    test(`@smoke ${bannerConfig.label} should render and allow carousel navigation`, async ({ page }) => {
+    test(`@smoke @home ${bannerConfig.label} should render and allow carousel navigation`, async ({ page }) => {
       test.setTimeout(60000);
 
       await test.step('open home and position viewport over banner', async () => {

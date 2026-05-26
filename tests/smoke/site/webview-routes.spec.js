@@ -30,7 +30,7 @@ function resolveTextAndImageSku() {
 }
 
 test.describe('Webview routes smoke', () => {
-  test('@smoke paypal capture webview route should load without hard errors', async ({ page }) => {
+  test('@smoke @site paypal capture webview route should load without hard errors', async ({ page }) => {
     test.setTimeout(45000);
 
     const response = await page.goto('/webview/order/paypal/capture', {
@@ -43,7 +43,7 @@ test.describe('Webview routes smoke', () => {
     expect(hardError, 'PayPal capture webview should not render 404/502 page').toBe(false);
   });
 
-  test('@smoke text customizer webview route should render with valid SKU', async ({ page }) => {
+  test('@smoke @site text customizer webview route should render with valid SKU', async ({ page }) => {
     test.setTimeout(60000);
     const sku = resolveTextAndImageSku();
 
@@ -63,7 +63,7 @@ test.describe('Webview routes smoke', () => {
     ).toBeVisible({ timeout: 15000 });
   });
 
-  test('@smoke image customizer webview route should render with valid SKU', async ({ page }) => {
+  test('@smoke @site image customizer webview route should render with valid SKU', async ({ page }) => {
     test.setTimeout(60000);
     const sku = resolveTextAndImageSku();
 
@@ -86,7 +86,7 @@ test.describe('Webview routes smoke', () => {
     ).toBe(true);
   });
 
-  test('@smoke cookie customizer webview route should render with valid SKU', async ({ page }) => {
+  test('@smoke @site cookie customizer webview route should render with valid SKU', async ({ page }) => {
     test.setTimeout(60000);
     const sku = process.env.WEBVIEW_COOKIE_PRODUCT_SKU || process.env.WEBVIEW_PRODUCT_SKU;
     test.skip(

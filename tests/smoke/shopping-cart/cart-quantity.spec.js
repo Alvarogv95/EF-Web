@@ -18,7 +18,7 @@ test.describe('Cart Quantity Controls', () => {
     // Spec 1: Desde el carrito principal, al hacer clic en "+" la cantidad del
     // producto sube de 1 a 2 y el total del pedido aumenta proporcionalmente.
     // Valida que el control de incremento funciona correctamente.
-    test('@smoke increasing product quantity should update quantity and total', async ({ page }) => {
+    test('@smoke @cart @quantity increasing product quantity should update quantity and total', async ({ page }) => {
         test.setTimeout(180000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
@@ -79,7 +79,7 @@ test.describe('Cart Quantity Controls', () => {
     // Spec 2: Al tener un producto con cantidad 2 y hacer clic en "-", la cantidad
     // baja a 1 y el subtotal del pedido se actualiza correctamente.
     // Valida que el control de decremento funciona sin eliminar el producto.
-    test('@smoke decreasing product quantity should update quantity and subtotal', async ({ page }) => {
+    test('@smoke @cart @quantity decreasing product quantity should update quantity and subtotal', async ({ page }) => {
         test.setTimeout(180000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
@@ -147,7 +147,7 @@ test.describe('Cart Quantity Controls', () => {
     // está deshabilitado — el SPA bloquea bajar la cantidad por debajo de 1
     // para evitar que el usuario elimine el producto accidentalmente con ese control.
     // Para eliminar se usa el ícono de basura dedicado.
-    test('@smoke decrease button should be disabled at quantity 1', async ({ page }) => {
+    test('@smoke @cart @quantity decrease button should be disabled at quantity 1', async ({ page }) => {
         test.setTimeout(180000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
@@ -194,7 +194,7 @@ test.describe('Cart Quantity Controls', () => {
 
     // Spec 4: Valida que el subtotal del carrito es coherente con precio unitario × cantidad.
     // Aumenta la cantidad a 2 y compara el subtotal con el doble del precio unitario.
-    test('@smoke cart subtotal should reflect unit price times quantity', async ({ page }) => {
+    test('@smoke @cart @quantity cart subtotal should reflect unit price times quantity', async ({ page }) => {
         test.setTimeout(180000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);

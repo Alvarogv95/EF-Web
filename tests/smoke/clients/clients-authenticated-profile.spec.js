@@ -17,7 +17,7 @@ const { openMyInfoEditModalByIndex } = require('../../helpers/clients-page.actio
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
 
 test.describe('Clients authenticated profile smoke', () => {
-  test('@smoke authenticated profile/account sections should remain stable', async ({ page }) => {
+  test('@smoke @clients @profile authenticated profile/account sections should remain stable', async ({ page }) => {
     test.setTimeout(180000);
 
     test.skip(

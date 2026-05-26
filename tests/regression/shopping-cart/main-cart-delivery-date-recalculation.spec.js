@@ -25,7 +25,7 @@ function isSuccessStatus(status) {
 // 1) la fecha queda seleccionada (no placeholder),
 // 2) exista evidencia de recalculo de disponibilidad/carrito (network o cambio de montos),
 // 3) subtotal/total sigan consistentes y usables.
-test('@regression should handle cart delivery date change with availability and totals recalculation', async ({ page, browserName }) => {
+test('@regression @cart @location @calendar @shipping should handle cart delivery date change with availability and totals recalculation', async ({ page, browserName }) => {
   test.setTimeout(180000);
   test.skip(browserName !== 'chromium', 'Main-cart delivery date recalculation regression is currently stabilized on chromium only.');
 

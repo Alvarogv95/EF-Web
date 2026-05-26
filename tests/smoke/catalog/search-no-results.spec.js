@@ -20,7 +20,7 @@ test.describe('Search — Sin Resultados de Producto', () => {
     // el dropdown puede mostrar sugerencias de categoría (listado genérico del SPA)
     // pero debe mostrar cero sugerencias de producto. Valida que el autocomplete
     // maneja el caso de "sin productos" sin romper la UI.
-    test('@smoke autocomplete should show 0 product suggestions for nonsense term', async ({ page }) => {
+    test('@smoke @catalog @search autocomplete should show 0 product suggestions for nonsense term', async ({ page }) => {
         test.setTimeout(60000);
         const search = new Search(page);
 
@@ -70,7 +70,7 @@ test.describe('Search — Sin Resultados de Producto', () => {
     // el SPA navega a la URL de resultados con el parámetro ?q= y muestra el catálogo
     // general como fallback. Valida que la búsqueda no rompe la navegación ni lanza
     // una pantalla en blanco.
-    test('@smoke submitting a no-results search should load the catalog as fallback', async ({ page }) => {
+    test('@smoke @catalog @search submitting a no-results search should load the catalog as fallback', async ({ page }) => {
         test.setTimeout(60000);
         const search = new Search(page);
 
@@ -124,7 +124,7 @@ test.describe('Search — Sin Resultados de Producto', () => {
     // Spec 3: Después de un autocomplete sin resultados de producto, el usuario puede
     // limpiar el input y buscar un término válido que SÍ retorna productos. Valida
     // que el autocomplete se recupera correctamente y ofrece sugerencias reales.
-    test('@smoke search bar should recover and find products after no-results', async ({ page }) => {
+    test('@smoke @catalog @search search bar should recover and find products after no-results', async ({ page }) => {
         test.setTimeout(90000);
         const search = new Search(page);
 
@@ -181,7 +181,7 @@ test.describe('Search — Sin Resultados de Producto', () => {
     // de producto devuelve la página de catálogo con el fallback general. Valida que
     // la URL con ?q= no genera error 500 ni pantalla en blanco, y que los controles
     // de navegación (header, menú) siguen operativos.
-    test('@smoke direct URL with no-results term should show catalog fallback', async ({ page }) => {
+    test('@smoke @catalog @search direct URL with no-results term should show catalog fallback', async ({ page }) => {
         test.setTimeout(60000);
         const search = new Search(page);
 

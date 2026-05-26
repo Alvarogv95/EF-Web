@@ -57,7 +57,7 @@ test.describe('Catalog Filters & Sorting', () => {
     // Spec 1: Navega al catálogo y valida que los controles de ordenamiento
     // y filtro de precio estén visibles, que el dropdown de sort muestre las 3
     // opciones y que el filtro de precio muestre los 4 rangos como checkboxes.
-    test('@smoke sort and price filter controls should be visible with all options', async ({ page }) => {
+    test('@smoke @catalog @filters sort and price filter controls should be visible with all options', async ({ page }) => {
         const filters = new CatalogFilters(page);
 
         await test.step('navigate to catalog and validate controls', async () => {
@@ -87,7 +87,7 @@ test.describe('Catalog Filters & Sorting', () => {
 
     // Spec 2: Selecciona "Mayor a menor $" y valida que el botón de sort refleje
     // la selección y que los primeros productos estén ordenados de mayor a menor precio.
-    test('@smoke sorting by "Mayor a menor $" should reorder products', async ({ page }) => {
+    test('@smoke @catalog @filters sorting by "Mayor a menor $" should reorder products', async ({ page }) => {
         const filters = new CatalogFilters(page);
 
         await test.step('navigate to catalog', async () => {
@@ -131,7 +131,7 @@ test.describe('Catalog Filters & Sorting', () => {
 
     // Spec 3: Selecciona "Menor a mayor $" y valida que los primeros productos
     // estén ordenados de menor a mayor precio.
-    test('@smoke sorting by "Menor a mayor $" should reorder products', async ({ page }) => {
+    test('@smoke @catalog @filters sorting by "Menor a mayor $" should reorder products', async ({ page }) => {
         const filters = new CatalogFilters(page);
 
         await test.step('navigate to catalog', async () => {
@@ -175,7 +175,7 @@ test.describe('Catalog Filters & Sorting', () => {
 
     // Spec 4: Aplica un filtro de precio y valida que el conteo de productos
     // disminuya respecto al total sin filtro.
-    test('@smoke price filter should reduce product count', async ({ page }) => {
+    test('@smoke @catalog @filters price filter should reduce product count', async ({ page }) => {
         const filters = new CatalogFilters(page);
 
         let totalCount;
@@ -209,6 +209,55 @@ test.describe('Catalog Filters & Sorting', () => {
             expect(filteredCount, 'Filtered count should be less than total').toBeLessThan(totalCount);
             expect(filteredCount, 'Filtered count should be greater than 0').toBeGreaterThan(0);
             console.log('   ✅ Price filter reduced product count correctly');
+        });
+    });
+
+    // Spec 5: Valida que "Productos recomendados" funcione como ordenamiento default.
+    // Primero capturamos el orden recomendado inicial, después aplicamos otro sort
+    // y finalmente regresamos a "Productos recomendados" para confirmar que el listado
+    // vuelve al orden original recomendado por el catálogo.
+    test('@smoke @catalog @filters sorting by "Productos recomendados" should restore recommended product order', async ({ page }) => {
+        const filters = new CatalogFilters(page);
+        let recommendedNames = [];
+
+        await test.step('navigate to catalog and capture recommended order', async () => {
+            const catalogReady = await openCatalogWithControls(page, filters);
+            test.skip(!catalogReady, 'Catalog controls were not consistently available in this QA run.');
+            await filters.validateControlsVisible();
+
+            recommendedNames = await filters.getFirstNProductNames(5);
+            expect(recommendedNames.length, 'Debe haber productos visibles para capturar el orden recomendado').toBeGreaterThanOrEqual(3);
+            console.log(`   Orden recomendado inicial: ${recommendedNames.join(' | ')}`);
+        });
+
+        await test.step('apply a different sort to change product order', async () => {
+            // Cambiamos el orden primero para validar que "Productos recomendados" realmente restaure el default.
+            await filters.openSortMenu();
+            await filters.selectSortOption('Mayor a menor $');
+            await expect(filters.productCards.first(), 'Products should be visible after applying price sort').toBeVisible({ timeout: 10000 });
+
+            const sortedPrices = await filters.getFirstNPrices(4);
+            expect(sortedPrices.length, 'Debe haber precios visibles despues de ordenar por precio').toBeGreaterThanOrEqual(2);
+            for (let i = 0; i < sortedPrices.length - 1; i++) {
+                expect(sortedPrices[i], `Price ${sortedPrices[i]} should be >= ${sortedPrices[i + 1]}`).toBeGreaterThanOrEqual(sortedPrices[i + 1]);
+            }
+        });
+
+        await test.step('select "Productos recomendados" and validate original order is restored', async () => {
+            await filters.openSortMenu();
+            await filters.selectSortOption('Productos recomendados');
+
+            const sortText = await filters.getSortButtonText();
+            if (sortText) {
+                expect(sortText, 'El botón de sort debería reflejar "Productos recomendados"').toContain('Productos recomendados');
+            }
+
+            await expect
+                .poll(async () => filters.getFirstNProductNames(5), {
+                    timeout: 10000,
+                    message: 'El listado debe volver al orden recomendado inicial',
+                })
+                .toEqual(recommendedNames);
         });
     });
 

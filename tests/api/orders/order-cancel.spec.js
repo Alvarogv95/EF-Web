@@ -144,7 +144,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
     );
   });
 
-  test('OC01 - DELETE cancels an active order and returns ok=true', async () => {
+  test('@api @orders @cancel OC01 - DELETE cancels an active order and returns ok=true', async () => {
     test.skip(!cancelableOrder, 'No cancelable order is available in the first orders page.');
     test.skip(!cancelReasonId, 'No cancel reason is available for the authenticated account.');
 
@@ -160,7 +160,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
     expect(cancelResponseBody.ok, 'Successful cancel response should return ok=true').toBe(true);
   });
 
-  test('OC02 - after DELETE the order detail and list reflect canceled status', async () => {
+  test('@api @orders @cancel OC02 - after DELETE the order detail and list reflect canceled status', async () => {
     test.skip(!cancelableOrder, 'No cancelable order is available in the first orders page.');
     test.skip(!cancelReasonId, 'No cancel reason is available for the authenticated account.');
     test.skip(!cancelResponseBody?.ok, 'Cancellation was not completed in OC01, skipping propagation checks.');
@@ -208,7 +208,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
     expect(canceledOrderListEntry.actions.payOrder, 'Orders list should no longer expose payOrder').toBeUndefined();
   });
 
-  test('OC03 - a second DELETE on the same order returns 422 already-canceled validation', async () => {
+  test('@api @orders @cancel OC03 - a second DELETE on the same order returns 422 already-canceled validation', async () => {
     test.skip(!cancelableOrder, 'No cancelable order is available in the first orders page.');
     test.skip(!cancelReasonId, 'No cancel reason is available for the authenticated account.');
     test.skip(!cancelResponseBody?.ok, 'Cancellation was not completed in OC01, skipping second-delete contract.');
@@ -227,7 +227,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
     ).toContain('already canceled');
   });
 
-  test('OC04 - DELETE without order_id returns 422 validation error', async () => {
+  test('@api @orders @cancel OC04 - DELETE without order_id returns 422 validation error', async () => {
     const response = await deleteOrder(sharedPage.request, {
       cancel_reason_id: cancelReasonId,
     });
@@ -238,7 +238,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
     expect(bodyText, 'Validation error should mention order_id').toContain('order_id');
   });
 
-  test('OC05 - DELETE with a non-existent order_id returns 422 validation error', async () => {
+  test('@api @orders @cancel OC05 - DELETE with a non-existent order_id returns 422 validation error', async () => {
     const response = await deleteOrder(sharedPage.request, {
       cancel_reason_id: cancelReasonId,
       order_id: 999999999,
@@ -253,7 +253,7 @@ test.describe.serial('Order Cancel API — /api/order/cancel', () => {
     ).toContain('order_id.exists');
   });
 
-  test('OC06 - anonymous DELETE returns a non-200 error because the endpoint requires auth', async ({ request }) => {
+  test('@api @orders @cancel OC06 - anonymous DELETE returns a non-200 error because the endpoint requires auth', async ({ request }) => {
     const response = await request.fetch(CANCEL_ENDPOINT, {
       method: 'DELETE',
       data: {

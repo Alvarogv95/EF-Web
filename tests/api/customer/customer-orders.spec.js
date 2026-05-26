@@ -105,7 +105,7 @@ test.describe.serial('Customer Orders API — /api/customer/orders', () => {
     );
   });
 
-  test('CO01 - GET returns 200 with expected pagination structure', async () => {
+  test('@api @clients @orders CO01 - GET returns 200 with expected pagination structure', async () => {
     expect(ordersBody, 'Response should have "page_number"').toHaveProperty('page_number');
     expect(ordersBody, 'Response should have "items_per_page"').toHaveProperty('items_per_page');
     expect(ordersBody, 'Response should have "total_pages"').toHaveProperty('total_pages');
@@ -121,7 +121,7 @@ test.describe.serial('Customer Orders API — /api/customer/orders', () => {
     expect(Array.isArray(ordersBody.items), 'items should be an array').toBe(true);
   });
 
-  test('CO02 - count is internally consistent with the current page', async () => {
+  test('@api @clients @orders CO02 - count is internally consistent with the current page', async () => {
     expect(
       ordersBody.items.length,
       'items.length should match count for the current page'
@@ -143,7 +143,7 @@ test.describe.serial('Customer Orders API — /api/customer/orders', () => {
     ).toBeGreaterThan(0);
   });
 
-  test('CO03 - QA account exposes at least one historical order', async () => {
+  test('@api @clients @orders CO03 - QA account exposes at least one historical order', async () => {
     expect(
       ordersBody.total_count,
       'The QA account should expose at least one order in the customer orders endpoint'
@@ -155,7 +155,7 @@ test.describe.serial('Customer Orders API — /api/customer/orders', () => {
     ).toBeGreaterThan(0);
   });
 
-  test('CO04 - each order item has required contract fields and nested structure', async () => {
+  test('@api @clients @orders CO04 - each order item has required contract fields and nested structure', async () => {
     for (const item of ordersBody.items) {
       expect(item, 'Order item should have "id"').toHaveProperty('id');
       expect(item, 'Order item should have "status"').toHaveProperty('status');
@@ -216,7 +216,7 @@ test.describe.serial('Customer Orders API — /api/customer/orders', () => {
     }
   });
 
-  test('CO05 - payment-pending orders expose commercial actions to pay and cancel', async () => {
+  test('@api @clients @orders CO05 - payment-pending orders expose commercial actions to pay and cancel', async () => {
     const pendingOrders = ordersBody.items.filter((item) => item.status?.type === 'payment_pending');
     test.skip(pendingOrders.length === 0, 'No payment-pending orders were found on the first page.');
 
@@ -232,7 +232,7 @@ test.describe.serial('Customer Orders API — /api/customer/orders', () => {
     }
   });
 
-  test('CO06 - canceled orders no longer expose pay or cancel actions', async () => {
+  test('@api @clients @orders CO06 - canceled orders no longer expose pay or cancel actions', async () => {
     const canceledOrders = ordersBody.items.filter((item) => item.status?.type === 'canceled');
     test.skip(canceledOrders.length === 0, 'No canceled orders were found on the first page.');
 
@@ -248,7 +248,7 @@ test.describe.serial('Customer Orders API — /api/customer/orders', () => {
     }
   });
 
-  test('CO07 - anonymous GET returns a non-200 error because the endpoint requires auth', async ({ request }) => {
+  test('@api @clients @orders CO07 - anonymous GET returns a non-200 error because the endpoint requires auth', async ({ request }) => {
     const response = await request.get(ENDPOINT);
 
     expect(

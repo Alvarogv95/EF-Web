@@ -42,7 +42,7 @@ test.describe('Multi-product Cart', () => {
     // Spec 1: Agrega 2 productos distintos desde el catálogo, navega al carrito
     // y valida que ambos aparezcan como filas independientes con nombre, imagen,
     // precio y controles de cantidad visibles.
-    test('@smoke should display two different products in the main cart', async ({ page }) => {
+    test('@smoke @cart @catalog should display two different products in the main cart', async ({ page }) => {
         test.setTimeout(150000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
@@ -133,7 +133,7 @@ test.describe('Multi-product Cart', () => {
 
     // Spec 2: Agrega 2 productos, valida que la suma de los precios unitarios
     // individuales coincida con el subtotal del resumen de pedido.
-    test('@smoke subtotal should equal sum of individual product prices', async ({ page }) => {
+    test('@smoke @cart @catalog subtotal should equal sum of individual product prices', async ({ page }) => {
         test.setTimeout(150000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);
@@ -201,7 +201,7 @@ test.describe('Multi-product Cart', () => {
     // Spec 3: Agrega 2 productos, elimina uno y valida que el carrito
     // se actualice correctamente mostrando solo 1 producto con su precio
     // reflejado en el subtotal.
-    test('@smoke removing one product should update cart correctly', async ({ page }) => {
+    test('@smoke @cart @catalog removing one product should update cart correctly', async ({ page }) => {
         test.setTimeout(150000);
         const mainCart = new MainCart(page);
         const secondaryCart = new SecondaryCart(page);

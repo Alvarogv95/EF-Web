@@ -51,7 +51,7 @@ async function has502(page) {
 
 test.describe('Tokenized routes guest smoke', () => {
   for (const routeConfig of TOKENIZED_ROUTES) {
-    test(`@smoke ${routeConfig.label} should be handled without server crash`, async ({ page }) => {
+    test(`@smoke @site ${routeConfig.label} should be handled without server crash`, async ({ page }) => {
       test.setTimeout(45000);
 
       const targetPath = routeConfig.pathBuilder();

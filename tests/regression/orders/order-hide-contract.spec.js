@@ -70,7 +70,7 @@ async function waitForOrderRemovedFromList(page, ordersPage, orderNumber) {
 // 2) Abrir el detalle con "Ver pedido".
 // 3) Scrollear hasta "Ocultar pedido", confirmar el modal con "Ocultar".
 // 4) Confirmar que el pedido ya no se liste en "Mis pedidos".
-test('@regression order detail should hide an order from mis pedidos after confirmation', async ({ page }) => {
+test('@regression @orders @hide order detail should hide an order from mis pedidos after confirmation', async ({ page }) => {
   test.setTimeout(120000);
 
   test.skip(

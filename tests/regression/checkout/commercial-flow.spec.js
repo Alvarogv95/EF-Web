@@ -26,7 +26,7 @@ const commercialCategory = {
     expectedPath: /\/todas-las-flores/,
 };
 
-test('@regression should reach checkout through the authenticated commercial flow', async ({ page }) => {
+test('@regression @checkout should reach checkout through the authenticated commercial flow', async ({ page }) => {
     test.setTimeout(180000);
     test.skip(
         !process.env.EF_USER || !process.env.EF_PASS,

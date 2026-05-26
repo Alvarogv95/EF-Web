@@ -66,7 +66,7 @@ async function openLocationDialogFromCart(mainCart, locationSelector) {
 // - persist: el producto se conserva en carrito tras el cambio de ciudad.
 // - clear: el carrito se limpia tras el cambio de ciudad.
 // Si no hay definicion final, usar CITY_CHANGE_CART_BEHAVIOR=either para aceptar cualquiera.
-test('@regression should keep or clear cart when city changes with loaded cart', async ({ page, browserName }) => {
+test('@regression @cart @location should keep or clear cart when city changes with loaded cart', async ({ page, browserName }) => {
   test.setTimeout(180000);
   test.skip(browserName === 'firefox', 'City-change cart behavior is currently unstable on firefox due to flaky location dialog interactions.');
 

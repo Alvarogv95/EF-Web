@@ -21,7 +21,7 @@ const TEST_PASSWORD = 'QaEF2024!Reg';
 // 4) El menú de usuario muestra "Hola" tras el registro exitoso.
 // 5) La sesión queda activa sin pasos adicionales.
 
-test('@smoke new account registration should succeed and leave user authenticated', async ({ page }) => {
+test('@smoke @auth @register new account registration should succeed and leave user authenticated', async ({ page }) => {
   test.setTimeout(90000);
 
   const registerPage = new RegisterPage(page);

@@ -226,15 +226,16 @@ async function selectEnabledDateOption(container) {
     return fallbackText;
 }
 
-async function SelectDate(page) {
+async function SelectDate(page, { maxAttempts = 4 } = {}) {
     const dateButton = await getDeliveryDateButton(page);
     const dateDialog = getDeliveryDateDialog(page);
+    const attemptsLimit = Math.max(1, Number(maxAttempts) || 4);
 
     if (await hasAnySelectedDeliveryDate(page)) {
         return true;
     }
 
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < attemptsLimit; attempt++) {
         let container = dateDialog;
         let isInlineSelector = false;
 

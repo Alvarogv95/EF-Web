@@ -19,7 +19,7 @@ const VALID_TERM = 'rosas';
 test.describe('Catalog — Recuperación tras búsqueda sin resultados', () => {
     test.describe.configure({ mode: 'serial', timeout: 120000 });
 
-    test('@regression catalog should recover and show products after a no-results search', async ({ page }) => {
+    test('@regression @catalog @search catalog should recover and show products after a no-results search', async ({ page }) => {
         test.setTimeout(120000);
 
         const search = new Search(page);

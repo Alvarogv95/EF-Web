@@ -32,6 +32,24 @@ Variables principales:
 - `npm run test:shipping`: corre el smoke del selector de envío.
 - `npm run report`: abre el reporte HTML de Playwright.
 
+## Tags de ejecución
+
+Todos los specs deben incluir tags en el título del test para poder ejecutar flujos específicos con `--grep`.
+
+Ejemplos:
+
+- `npx playwright test --project=chromium --grep @checkout`
+- `npx playwright test --project=chromium --grep @login`
+- `npx playwright test --project=chromium --grep @megamenu`
+- `npx playwright test --project=chromium --grep "(?=.*@checkout)(?=.*@payments)"`
+- `npx playwright test --project=chromium --grep-invert @utility`
+
+Tags principales:
+
+- Tipo de suite: `@api`, `@smoke`, `@regression`, `@utility`
+- Flujos: `@auth`, `@login`, `@logout`, `@register`, `@checkout`, `@payments`, `@purchase`, `@cart`, `@catalog`, `@search`, `@autocomplete`, `@filters`, `@megamenu`, `@pdp`, `@location`, `@calendar`, `@shipping`, `@orders`, `@clients`, `@addresses`, `@reminders`, `@rewards`, `@site`, `@webview`, `@customizer`
+- Tags complementarios: `@coupon`, `@additionals`, `@quantity`, `@card`, `@report`, `@faq`, `@footer`, `@seo`, `@a11y`, `@health`, `@home`, `@locale`
+
 ## Estructura de specs
 
 Los specs se organizan por `suite/flujo` para mantener mejor trazabilidad funcional.
@@ -51,6 +69,7 @@ La convención recomendada para nuevos specs es:
 
 - primero la suite: `api`, `smoke`, `regression`, `utilities`
 - después el flujo o dominio funcional: `auth`, `catalog`, `shopping-cart`, `checkout`, `purchase`, `location`, `site`, etc.
+- agregar tags claros al inicio del título del test, por ejemplo: `@smoke @catalog @search should return products from home search`.
 
 ## Alcance inicial recomendado
 

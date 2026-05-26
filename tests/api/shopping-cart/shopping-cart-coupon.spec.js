@@ -162,7 +162,7 @@ test.describe.serial('Shopping Cart Coupon API — /api/customer/coupons', () =>
     await releaseSuiteLock(suiteLock);
   });
 
-  test('CC01 - POST invalid coupon returns 422 with coupon_code.exists validation', async () => {
+  test('@api @cart @coupon CC01 - POST invalid coupon returns 422 with coupon_code.exists validation', async () => {
     await ensureSeededCart(sharedPage);
 
     const response = await applyCoupon(sharedPage, 'INVALIDQA123');
@@ -176,7 +176,7 @@ test.describe.serial('Shopping Cart Coupon API — /api/customer/coupons', () =>
     expect(cart.coupon_applied, 'Cart should not expose applied coupons after invalid attempt').toEqual([]);
   });
 
-  test('CC02 - DELETE without applied coupon is a no-op and keeps the cart unchanged', async () => {
+  test('@api @cart @coupon CC02 - DELETE without applied coupon is a no-op and keeps the cart unchanged', async () => {
     const cartBeforeDelete = await ensureSeededCart(sharedPage);
 
     const response = await deleteCoupon(sharedPage);
@@ -191,7 +191,7 @@ test.describe.serial('Shopping Cart Coupon API — /api/customer/coupons', () =>
     expect(cartAfterDelete.total, 'No-op delete should not change the cart total').toBe(cartBeforeDelete.total);
   });
 
-  test('CC03 - configured coupon applies successfully when it is still active', async () => {
+  test('@api @cart @coupon CC03 - configured coupon applies successfully when it is still active', async () => {
     test.skip(
       !VALID_COUPON_CODE,
       'Pending data setup: define a vigente EF_VALID_COUPON to enable the coupon happy-path API contract.'
@@ -230,7 +230,7 @@ test.describe.serial('Shopping Cart Coupon API — /api/customer/coupons', () =>
     expect(cart.discount, 'Cart discount should be greater than 0 after applying a valid coupon').toBeGreaterThan(0);
   });
 
-  test('CC04 - DELETE removes the coupon from cart when a configured coupon applied successfully', async () => {
+  test('@api @cart @coupon CC04 - DELETE removes the coupon from cart when a configured coupon applied successfully', async () => {
     test.skip(
       !VALID_COUPON_CODE,
       'Pending data setup: define a vigente EF_VALID_COUPON to enable the coupon remove API contract.'

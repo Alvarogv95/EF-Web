@@ -31,7 +31,7 @@ const CITY = 'Monterrey';
 test.describe('Location — Flujo completo del Shipping Selector (Home → Listing → PDP)', () => {
     test.describe.configure({ mode: 'serial', timeout: 150000 });
 
-    test('@regression full shipping selector flow from home should reach PDP with delivery context', async ({ page }) => {
+    test('@regression @location @shipping full shipping selector flow from home should reach PDP with delivery context', async ({ page }) => {
         test.setTimeout(150000);
 
         const home = new HomePage(page);

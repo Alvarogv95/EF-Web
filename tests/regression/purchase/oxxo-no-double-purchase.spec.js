@@ -173,7 +173,7 @@ function isPurchaseMutation(method, url) {
 // Validar idempotencia comercial en checkout OXXO.
 // Aunque el usuario haga doble click en "Completar compra", el backend no debe
 // procesar la finalización de compra más de una vez por endpoint.
-test('@regression oxxo checkout should avoid double purchase on double-click', async ({ page, browserName }) => {
+test('@regression @payments @purchase @checkout oxxo checkout should avoid double purchase on double-click', async ({ page, browserName }) => {
   test.setTimeout(300000);
   test.skip(browserName !== 'chromium', 'OXXO double-submit regression is currently stabilized on chromium only.');
 

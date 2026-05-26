@@ -64,7 +64,7 @@ test.describe('Product Search API — /api/product/query with search param', () 
 
     // ─── PS01 – keyword that returns results ──────────────────────────────────
 
-    test('PS01 - search=rosas returns 200 with at least 1 result', async ({ request }) => {
+    test('@api @catalog @search PS01 - search=rosas returns 200 with at least 1 result', async ({ request }) => {
         const res = await request.get(buildSearchUrl('rosas'));
         expect(res.status(), 'Search should return 200').toBe(200);
 
@@ -78,7 +78,7 @@ test.describe('Product Search API — /api/product/query with search param', () 
 
     // ─── PS02 – pagination fields present ────────────────────────────────────
 
-    test('PS02 - search response has all pagination fields', async ({ request }) => {
+    test('@api @catalog @search PS02 - search response has all pagination fields', async ({ request }) => {
         const res  = await request.get(buildSearchUrl('rosas'));
         const body = await res.json();
 
@@ -102,7 +102,7 @@ test.describe('Product Search API — /api/product/query with search param', () 
 
     // ─── PS03 – each result item has core product fields ─────────────────────
 
-    test('PS03 - each search result item has id, name, sku, price and currency', async ({ request }) => {
+    test('@api @catalog @search PS03 - each search result item has id, name, sku, price and currency', async ({ request }) => {
         const res  = await request.get(buildSearchUrl('rosas'));
         const body = await res.json();
 
@@ -124,7 +124,7 @@ test.describe('Product Search API — /api/product/query with search param', () 
 
     // ─── PS04 – no-match keyword returns empty results ────────────────────────
 
-    test('PS04 - search with no-match keyword returns 200 with count=0 and empty items', async ({ request }) => {
+    test('@api @catalog @search PS04 - search with no-match keyword returns 200 with count=0 and empty items', async ({ request }) => {
         const res = await request.get(buildSearchUrl('XYZABCDEFNOEXISTE999'));
         expect(res.status(), 'No-match search should return 200').toBe(200);
 
@@ -137,7 +137,7 @@ test.describe('Product Search API — /api/product/query with search param', () 
 
     // ─── PS05 – meta_data present on empty result ─────────────────────────────
 
-    test('PS05 - meta_data is present even when search returns no results', async ({ request }) => {
+    test('@api @catalog @search PS05 - meta_data is present even when search returns no results', async ({ request }) => {
         const res  = await request.get(buildSearchUrl('XYZABCDEFNOEXISTE999'));
         const body = await res.json();
 
@@ -154,7 +154,7 @@ test.describe('Product Search API — /api/product/query with search param', () 
 
     // ─── PS06 – search is case-insensitive ────────────────────────────────────
 
-    test('PS06 - search is case-insensitive (ROSAS vs rosas return the same count)', async ({ request }) => {
+    test('@api @catalog @search PS06 - search is case-insensitive (ROSAS vs rosas return the same count)', async ({ request }) => {
         const [resLower, resUpper] = await Promise.all([
             request.get(buildSearchUrl('rosas')),
             request.get(buildSearchUrl('ROSAS')),
@@ -170,7 +170,7 @@ test.describe('Product Search API — /api/product/query with search param', () 
 
     // ─── PS07 – items_per_page respected on search results ───────────────────
 
-    test('PS07 - search results are paginated and items on a page are <= total_count', async ({ request }) => {
+    test('@api @catalog @search PS07 - search results are paginated and items on a page are <= total_count', async ({ request }) => {
         // NOTE: the search endpoint enforces a minimum page size of 10, regardless
         // of the items_per_page param — behaviour confirmed by API inspection.
         // We validate that items.length is consistent with pagination expectations.
@@ -196,7 +196,7 @@ test.describe('Product Search API — /api/product/query with search param', () 
 
     // ─── PS08 – missing store/city returns 4xx ────────────────────────────────
 
-    test('PS08 - search without store and city returns 4xx', async ({ request }) => {
+    test('@api @catalog @search PS08 - search without store and city returns 4xx', async ({ request }) => {
         const res = await request.get(`${ENDPOINT}?search=rosas&page_number=1&items_per_page=10&sort_by=recommended`);
         expect(
             res.status(),

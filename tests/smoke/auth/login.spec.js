@@ -9,7 +9,7 @@ const { LoginPage } = require('../../../pages/login.page');
 
 
 //POM en construccion jijia 
-test('@smoke Login cta local', async ({ page }) => {
+test('@smoke @auth @login Login cta local', async ({ page }) => {
   test.skip(
     !process.env.EF_USER || !process.env.EF_PASS,
     'Set EF_USER and EF_PASS to enable the UI login smoke.'

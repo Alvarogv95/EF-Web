@@ -103,7 +103,7 @@ async function validateEmptyCartResilient(page, mainCart) {
 // Validar consistencia del carrito entre dos pestañas activas del mismo contexto:
 // 1) Agregar en pestaña A se refleja en pestaña B.
 // 2) Quitar en pestaña B se refleja en pestaña A.
-test('@regression should keep shopping cart consistent across two tabs', async ({ page, context, browserName }) => {
+test('@regression @cart should keep shopping cart consistent across two tabs', async ({ page, context, browserName }) => {
   test.setTimeout(180000);
   test.skip(browserName === 'firefox', 'Cart multitab consistency is currently unstable on firefox.');
 

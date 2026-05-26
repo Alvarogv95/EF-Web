@@ -23,7 +23,7 @@ const t = require('../../../helpers/storefront.testids');
  * y render de UI crítica para detectar regresiones tempranas.
  */
 test.describe('Clients account hub smoke', () => {
-  test('@smoke clients hub and core sections should load for authenticated user', async ({ page }) => {
+  test('@smoke @clients clients hub and core sections should load for authenticated user', async ({ page }) => {
     test.setTimeout(90000);
 
     test.skip(

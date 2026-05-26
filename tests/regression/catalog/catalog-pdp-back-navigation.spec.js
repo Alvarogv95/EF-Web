@@ -20,7 +20,7 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 test.describe('Catalog — Regreso al listado desde PDP (back navigation)', () => {
     test.describe.configure({ mode: 'serial', timeout: 120000 });
 
-    test('@regression navigating back from PDP should restore catalog listing', async ({ page }) => {
+    test('@regression @catalog @pdp navigating back from PDP should restore catalog listing', async ({ page }) => {
         test.setTimeout(120000);
 
         const filters = new CatalogFilters(page);

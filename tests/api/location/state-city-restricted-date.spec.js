@@ -109,7 +109,7 @@ test.describe.serial('Restricted Date API - /api/state-city/restricted-date', ()
 
     // ─── Top-level structure ─────────────────────────────────────────────────
 
-    test('RD01 - GET returns 200 with count, items and meta_data', async () => {
+    test('@api @location @calendar RD01 - GET returns 200 with count, items and meta_data', async () => {
         const body = await getRestrictedDates();
 
         expect(body, 'Response should have "count"').toHaveProperty('count');
@@ -121,7 +121,7 @@ test.describe.serial('Restricted Date API - /api/state-city/restricted-date', ()
         expect(typeof body.meta_data, 'meta_data should be an object').toBe('object');
     });
 
-    test('RD02 - count matches items array length', async () => {
+    test('@api @location @calendar RD02 - count matches items array length', async () => {
         const { count, items } = await getRestrictedDates();
 
         expect(
@@ -132,7 +132,7 @@ test.describe.serial('Restricted Date API - /api/state-city/restricted-date', ()
 
     // ─── meta_data.selected_city ─────────────────────────────────────────────
 
-    test('RD03 - meta_data.selected_city has required fields with correct types', async () => {
+    test('@api @location @calendar RD03 - meta_data.selected_city has required fields with correct types', async () => {
         const { meta_data } = await getRestrictedDates();
         const city = meta_data.selected_city;
 
@@ -157,7 +157,7 @@ test.describe.serial('Restricted Date API - /api/state-city/restricted-date', ()
 
     // ─── meta_data.selected_store ────────────────────────────────────────────
 
-    test('RD04 - meta_data.selected_store has id, name and slug', async () => {
+    test('@api @location @calendar RD04 - meta_data.selected_store has id, name and slug', async () => {
         const { meta_data } = await getRestrictedDates();
         const store = meta_data.selected_store;
 
@@ -176,7 +176,7 @@ test.describe.serial('Restricted Date API - /api/state-city/restricted-date', ()
 
     // ─── meta_data.server ────────────────────────────────────────────────────
 
-    test('RD05 - meta_data.server.time is a valid ISO 8601 datetime string', async () => {
+    test('@api @location @calendar RD05 - meta_data.server.time is a valid ISO 8601 datetime string', async () => {
         const { meta_data } = await getRestrictedDates();
         const server = meta_data.server;
 
@@ -199,7 +199,7 @@ test.describe.serial('Restricted Date API - /api/state-city/restricted-date', ()
 
     // ─── items format (when non-empty) ───────────────────────────────────────
 
-    test('RD06 - each restricted date item (if any) is a YYYY-MM-DD string', async () => {
+    test('@api @location @calendar RD06 - each restricted date item (if any) is a YYYY-MM-DD string', async () => {
         const { items, count } = await getRestrictedDates();
 
         if (count === 0) {
@@ -228,7 +228,7 @@ test.describe.serial('Restricted Date API - /api/state-city/restricted-date', ()
 
     // ─── Adjacent month ───────────────────────────────────────────────────────
 
-    test('RD07 - querying next month also returns 200 with valid structure', async () => {
+    test('@api @location @calendar RD07 - querying next month also returns 200 with valid structure', async () => {
         const now = new Date();
         const nextMonth = now.getMonth() + 2 > 12
             ? { year: now.getFullYear() + 1, month: 1 }
@@ -248,7 +248,7 @@ test.describe.serial('Restricted Date API - /api/state-city/restricted-date', ()
 
     // ─── Missing params ───────────────────────────────────────────────────────
 
-    test('RD08 - GET without storeId/cityId returns 4xx', async () => {
+    test('@api @location @calendar RD08 - GET without storeId/cityId returns 4xx', async () => {
         // Build URL with only year/month — omit storeId and cityId
         const now = new Date();
         const url = `${ENDPOINT}?year=${now.getFullYear()}&month=${now.getMonth() + 1}`;

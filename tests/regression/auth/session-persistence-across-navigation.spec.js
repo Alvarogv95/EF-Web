@@ -17,7 +17,7 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 
 test.describe('Auth — Persistencia de Sesión en Navegación Multi-Paso', () => {
 
-    test('@regression authenticated session persists across home → catalog → PDP → home navigation', async ({ page }) => {
+    test('@regression @auth @login authenticated session persists across home → catalog → PDP → home navigation', async ({ page }) => {
         test.setTimeout(120000);
 
         test.skip(

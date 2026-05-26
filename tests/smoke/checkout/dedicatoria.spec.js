@@ -52,7 +52,7 @@ test.describe('Dedicatoria — Flujo desde el Carrito', () => {
     // siguiente paso." confirmando que el flujo de dedicatoria existe pero está
     // diferido al paso de checkout. Valida que el SPA comunica correctamente al
     // usuario dónde ocurre la acción de escribir el mensaje.
-    test('@smoke cart shows dedicatoria info text after adding a product', async ({ page }) => {
+    test('@smoke @checkout cart shows dedicatoria info text after adding a product', async ({ page }) => {
         test.setTimeout(90000);
 
         await test.step('navigate to catalog and add product to cart', async () => {
@@ -87,7 +87,7 @@ test.describe('Dedicatoria — Flujo desde el Carrito', () => {
     // el carrito. Es el punto de entrada al flujo de dedicatoria (checkout).
     // Valida que el CTA existe, está operativo y no está deshabilitado por el
     // estado del carrito (sin fecha de entrega, sin dirección, etc.).
-    test('@smoke cart shows enabled checkout CTA as gateway to dedicatoria step', async ({ page }) => {
+    test('@smoke @checkout cart shows enabled checkout CTA as gateway to dedicatoria step', async ({ page }) => {
         test.setTimeout(90000);
         const mainCart = new MainCart(page);
 
@@ -114,7 +114,7 @@ test.describe('Dedicatoria — Flujo desde el Carrito', () => {
     // Spec 3: Intenta llegar al step de dedicatoria desde carrito y valida sus
     // elementos cuando checkout está disponible. Si QA bloquea /checkout en esta
     // corrida, valida señales del blocker sin omitir el test.
-    test('@smoke checkout dedicatoria step has message textarea and sender fields', async ({ page }) => {
+    test('@smoke @checkout checkout dedicatoria step has message textarea and sender fields', async ({ page }) => {
         test.setTimeout(120000);
         const mainCart = new MainCart(page);
         const checkout = new Checkout(page);

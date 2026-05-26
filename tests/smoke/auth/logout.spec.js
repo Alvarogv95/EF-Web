@@ -8,7 +8,7 @@ const { LoginPage } = require('../../../pages/login.page');
 // 1) Login exitoso con credenciales QA.
 // 2) Accion de "Cerrar sesion".
 // 3) Presencia del entry "Iniciar sesion" como evidencia de sesion invitado.
-test('@smoke authenticated user can logout and return to guest session', async ({ page }) => {
+test('@smoke @auth @logout authenticated user can logout and return to guest session', async ({ page }) => {
   test.skip(
     !process.env.EF_USER || !process.env.EF_PASS,
     'Set EF_USER and EF_PASS to enable the logout smoke.'

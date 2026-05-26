@@ -17,7 +17,7 @@ test.describe('Product Search', () => {
     // Spec 1: Valida que la barra de búsqueda sea visible en el header,
     // que al escribir un término se despliegue el autocomplete con sugerencias
     // de categorías y productos, y que el primer producto tenga nombre.
-    test('@smoke search bar should be visible and trigger autocomplete', async ({ page }) => {
+    test('@smoke @catalog @search search bar should be visible and trigger autocomplete', async ({ page }) => {
         const home = new HomePage(page);
         const search = new Search(page);
         let autocompleteAvailable = false;
@@ -57,7 +57,7 @@ test.describe('Product Search', () => {
     // Spec 2: Navega directamente a la página de resultados vía URL (?q=rosas),
     // valida que carguen productos, que existan controles de ordenamiento y filtros,
     // y que los nombres de los productos contengan el término buscado.
-    test('@smoke search results page should display filtered products', async ({ page }) => {
+    test('@smoke @catalog @search search results page should display filtered products', async ({ page }) => {
         const search = new Search(page);
 
         await test.step(`navigate directly to search results for "${searchTerm}"`, async () => {
@@ -78,7 +78,7 @@ test.describe('Product Search', () => {
     // Spec 3: Busca un término, hace clic en la primera sugerencia de producto
     // del autocomplete y valida que navegue a la página de detalle del producto (PDP),
     // verificando que el nombre del producto sea visible.
-    test('@smoke clicking a product suggestion should navigate to PDP', async ({ page }) => {
+    test('@smoke @catalog @search clicking a product suggestion should navigate to PDP', async ({ page }) => {
         test.setTimeout(60000);
 
         const home = new HomePage(page);

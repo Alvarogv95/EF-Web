@@ -16,6 +16,11 @@ function isPageClosedError(error) {
     return /target page, context or browser has been closed|has been closed/i.test(message);
 }
 
+function isDeliveryDateResolutionError(error) {
+    const message = String(error?.message || error || '');
+    return /delivery-date dialog|delivery date|PDP add-to-cart action was not reflected/i.test(message);
+}
+
 async function safeGotoCatalog(page) {
     for (let attempt = 0; attempt < 3; attempt++) {
         try {
@@ -163,7 +168,7 @@ async function getProductHrefFromListing(page, index) {
     throw new Error(`Could not resolve a PDP href from catalog card at index ${index}.`);
 }
 
-async function ensureDeliveryDateSelectedInPdp(page, detailsProduct) {
+async function ensureDeliveryDateSelectedInPdp(page, detailsProduct, { maxAttempts = 1 } = {}) {
     const readDeliveryDateText = async () =>
         ((await detailsProduct.deliveryDate.textContent({ timeout: 1000 }).catch(() => '')) || '').trim();
 
@@ -172,7 +177,9 @@ async function ensureDeliveryDateSelectedInPdp(page, detailsProduct) {
         return true;
     }
 
-    const helperResult = await SelectDate(page).catch(() => false);
+    // En PDP acotamos los intentos para no consumir todo el timeout del spec
+    // cuando QA no confirma visualmente la fecha aunque el producto sí pueda agregarse.
+    const helperResult = await SelectDate(page, { maxAttempts }).catch(() => false);
     const updatedText = await readDeliveryDateText();
 
     return Boolean(
@@ -215,7 +222,7 @@ async function addProductThroughPdp(page, index) {
     const productName = await detailsProduct.getProductName().catch(() => null);
     const productPrice = await detailsProduct.getProductPrice().catch(() => null);
 
-    const deliveryDateSelected = await ensureDeliveryDateSelectedInPdp(page, detailsProduct);
+    const deliveryDateSelected = await ensureDeliveryDateSelectedInPdp(page, detailsProduct, { maxAttempts: 1 });
     if (!deliveryDateSelected) {
         // Some environments keep date context preselected but hidden; continue and
         // rely on add-to-cart signals instead of failing early.
@@ -227,7 +234,7 @@ async function addProductThroughPdp(page, index) {
 
     const dateDialog = detailsProduct.getDeliveryDateDialog();
     if (await dateDialog.isVisible().catch(() => false)) {
-        const deliveryDateResolved = await ensureDeliveryDateSelectedInPdp(page, detailsProduct);
+        const deliveryDateResolved = await ensureDeliveryDateSelectedInPdp(page, detailsProduct, { maxAttempts: 2 });
         if (!deliveryDateResolved) {
             throw new Error(`PDP add-to-cart reopened the delivery-date dialog and it could not be resolved for product index ${index}.`);
         }
@@ -284,6 +291,14 @@ async function addProductToCart(page, index) {
             };
         } catch (error) {
             if (isPageClosedError(error)) {
+                throw error;
+            }
+
+            // Si el problema real es que QA no pudo resolver disponibilidad/fecha
+            // en PDP, no repetimos el mismo producto hasta consumir todo el timeout
+            // del spec. Los flujos que dependen de carrito pueden decidir si esto
+            // debe ser skip controlado o falla funcional.
+            if (isDeliveryDateResolutionError(error)) {
                 throw error;
             }
 

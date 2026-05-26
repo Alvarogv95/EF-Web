@@ -275,7 +275,7 @@ async function enterCheckoutFromCartWithRetries(mainCart, page, maxAttempts = 3)
 // 2) Create/Reutilizar: crear dirección QA si no existe.
 // 3) Update: abrir flujo "Misma dirección, diferente destinatario" y actualizar destinatario.
 // 4) Delete capability check: detectar si existe control de borrado desde checkout.
-test('@regression checkout address CRUD contract from shipping step', async ({ page, browserName }) => {
+test('@regression @checkout @clients @addresses checkout address CRUD contract from shipping step', async ({ page, browserName }) => {
   test.setTimeout(300000);
   test.skip(browserName !== 'chromium', 'Checkout address CRUD regression is currently stabilized on chromium only.');
 

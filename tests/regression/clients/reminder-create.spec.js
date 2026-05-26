@@ -10,6 +10,10 @@ function buildReminderName() {
   return `QA Recordatorio ${Date.now()}`;
 }
 
+function buildUpdatedReminderName() {
+  return `QA Recordatorio Editado ${Date.now()}`;
+}
+
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -159,8 +163,35 @@ async function tryFindReminderInVisibleList(page, reminderName) {
   const reminderText = page.getByText(new RegExp(escapeRegExp(reminderName), 'i')).first();
   const findVisibleReminderAcrossPages = async () => {
     const visitedPages = new Set();
+    const clickLastVisiblePageNumber = async () => {
+      const pageNumberControls = page
+        .locator('[aria-label*="página" i], [aria-label*="pagina" i], .v-pagination__item')
+        .filter({ hasText: /^\d+$/ });
+      const count = await pageNumberControls.count().catch(() => 0);
+      let highestNumber = 0;
+      let highestControl = null;
 
-    for (let attempt = 0; attempt < 12; attempt++) {
+      for (let index = 0; index < count; index++) {
+        const control = pageNumberControls.nth(index);
+        const text = ((await control.textContent({ timeout: 500 }).catch(() => '')) || '').trim();
+        const number = Number.parseInt(text, 10);
+        if (number > highestNumber) {
+          highestNumber = number;
+          highestControl = control;
+        }
+      }
+
+      if (highestControl && highestNumber > 1) {
+        await clickSafe(highestControl);
+        await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+        await page.waitForTimeout(500);
+      }
+    };
+
+    // Los recordatorios nuevos suelen quedar al final de la paginacion acumulada de la cuenta QA.
+    await clickLastVisiblePageNumber().catch(() => {});
+
+    for (let attempt = 0; attempt < 40; attempt++) {
       if (await reminderText.isVisible().catch(() => false)) {
         return true;
       }
@@ -206,6 +237,49 @@ async function tryFindReminderInVisibleList(page, reminderName) {
   return findVisibleReminderAcrossPages();
 }
 
+async function clickReminderCardActionByTitle(page, reminderName, action) {
+  const clicked = await page.evaluate(({ title, actionName }) => {
+    const isVisible = (element) => {
+      const style = window.getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+    };
+
+    const titleNode = [...document.querySelectorAll('body *')]
+      .find((element) => element.children.length === 0 && (element.textContent || '').trim() === title);
+
+    if (!titleNode) {
+      return false;
+    }
+
+    let current = titleNode;
+    while (current && current !== document.body) {
+      const buttons = [...current.querySelectorAll('button')].filter(isVisible);
+      const sendGiftIndex = buttons.findIndex((button) => /enviar un regalo/i.test(button.innerText || button.textContent || ''));
+      const actionButtons = sendGiftIndex >= 0
+        ? buttons.filter((_, index) => index !== sendGiftIndex)
+        : buttons;
+
+      if (actionButtons.length >= 2) {
+        const target = actionName === 'delete'
+          ? actionButtons[actionButtons.length - 1]
+          : actionButtons[0];
+        target.click();
+        return true;
+      }
+
+      current = current.parentElement;
+    }
+
+    return false;
+  }, {
+    title: reminderName,
+    actionName: action,
+  });
+
+  return clicked;
+}
+
 async function deleteCreatedReminderIfPossible(page, reminderName) {
   await gotoPath(page, '/clients/reminders');
   await tryFindReminderInVisibleList(page, reminderName).catch(() => {});
@@ -215,17 +289,10 @@ async function deleteCreatedReminderIfPossible(page, reminderName) {
     return;
   }
 
-  const reminderCard = reminderText.locator('xpath=ancestor::*[.//button][1]');
-  const deleteButton = reminderCard
-    .getByRole('button', { name: /eliminar|borrar|quitar|remover/i })
-    .first()
-    .or(reminderCard.locator('button:has(.mdi-delete), button:has(.mdi-trash-can), button').last());
-
-  if (!(await deleteButton.isVisible().catch(() => false))) {
+  const deleteClicked = await clickReminderCardActionByTitle(page, reminderName, 'delete');
+  if (!deleteClicked) {
     return;
   }
-
-  await clickSafe(deleteButton);
 
   const confirmDeleteButton = page.getByRole('button', { name: /confirmar|eliminar|aceptar|s[ií]/i }).last();
   if (await confirmDeleteButton.isVisible().catch(() => false)) {
@@ -238,8 +305,8 @@ async function deleteCreatedReminderIfPossible(page, reminderName) {
 }
 
 test.describe('Clients Reminders Management', () => {
-  test('@regression clients reminders page should create a new reminder', async ({ page }) => {
-    test.setTimeout(120000);
+  test('@regression @clients @reminders clients reminders page should create, edit and delete a reminder', async ({ page }) => {
+    test.setTimeout(180000);
 
     test.skip(
       !process.env.EF_USER || !process.env.EF_PASS,
@@ -247,6 +314,7 @@ test.describe('Clients Reminders Management', () => {
     );
 
     const reminderName = buildReminderName();
+    const updatedReminderName = buildUpdatedReminderName();
     await test.step('autenticar usuario y abrir recordatorios', async () => {
       // Este flujo valida la pantalla del perfil mostrada en la captura: /clients/reminders.
       await authenticateClientSession(page, {
@@ -283,9 +351,39 @@ test.describe('Clients Reminders Management', () => {
       await tryFindReminderInVisibleList(page, reminderName).catch(() => {});
     });
 
-    await test.step('limpiar recordatorio QA creado si el UI expone accion de borrado', async () => {
-      // Evitamos acumular recordatorios de prueba; si la UI no expone borrar, el alta ya quedo validada.
-      await deleteCreatedReminderIfPossible(page, reminderName);
+    await test.step('editar el recordatorio creado desde la tarjeta visible', async () => {
+      // Abrimos la accion de editar y cambiamos el titulo para cubrir el update del recordatorio.
+      await gotoPath(page, '/clients/reminders');
+      await tryFindReminderInVisibleList(page, reminderName);
+
+      const reminderText = page.getByText(new RegExp(escapeRegExp(reminderName), 'i')).first();
+      await expect(reminderText, 'Created reminder should be visible before editing').toBeVisible({ timeout: 15000 });
+
+      const editClicked = await clickReminderCardActionByTitle(page, reminderName, 'edit');
+      expect(editClicked, 'Reminder card should expose an edit action').toBeTruthy();
+
+      dialog = page.getByRole('dialog').first();
+      await expect(dialog, 'Reminder edit dialog should open').toBeVisible({ timeout: 15000 });
+
+      const titleInput = dialog.getByRole('textbox', { name: /t[ií]tulo|titulo/i }).first()
+        .or(dialog.getByPlaceholder(/t[ií]tulo|titulo/i).first())
+        .or(dialog.getByRole('textbox').first());
+
+      await expect(titleInput, 'Reminder edit form should expose title input').toBeVisible({ timeout: 10000 });
+      await titleInput.fill(updatedReminderName);
+      await submitReminderForm(page, dialog);
+      await closeVisibleDialog(page).catch(() => {});
+
+      await waitForReminderPersisted(page, updatedReminderName);
+      const oldReminder = await getReminderFromApi(page, reminderName);
+      expect(oldReminder, 'Original reminder title should not remain after edit').toBeFalsy();
+    });
+
+    await test.step('eliminar el recordatorio editado y validar que ya no exista', async () => {
+      // Cerramos el ciclo CRUD eliminando el recordatorio QA para no acumular datos de prueba.
+      await deleteCreatedReminderIfPossible(page, updatedReminderName);
+      const deletedReminder = await getReminderFromApi(page, updatedReminderName);
+      expect(deletedReminder, 'Updated reminder should not remain in API after delete').toBeFalsy();
     });
   });
 });

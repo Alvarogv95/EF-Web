@@ -43,7 +43,7 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
 
     // ── Sesión anónima ────────────────────────────────────────────────────────
 
-    test('SC01 - GET returns 200 with valid JSON structure (anonymous)', async ({ request }) => {
+    test('@api @cart SC01 - GET returns 200 with valid JSON structure (anonymous)', async ({ request }) => {
         const body = await getCartJson(request);
 
         // Top-level shape
@@ -69,7 +69,7 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         expect(Array.isArray(body.products.items), '"products.items" should be an array').toBe(true);
     });
 
-    test('SC02 - empty anonymous cart has zero totals and empty products', async ({ request }) => {
+    test('@api @cart SC02 - empty anonymous cart has zero totals and empty products', async ({ request }) => {
         const body = await getCartJson(request);
 
         // Anonymous carts always start empty (fresh request context = fresh session)
@@ -80,7 +80,7 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         expect(body.products.items, 'Anonymous cart products.items should be empty').toHaveLength(0);
     });
 
-    test('SC03 - total equals subtotal minus discount (mathematical consistency)', async ({ request }) => {
+    test('@api @cart SC03 - total equals subtotal minus discount (mathematical consistency)', async ({ request }) => {
         const body = await getCartJson(request);
 
         const expectedTotal = body.subtotal - body.discount;
@@ -90,7 +90,7 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         ).toBe(expectedTotal);
     });
 
-    test('SC04 - products.count matches products.items length', async ({ request }) => {
+    test('@api @cart SC04 - products.count matches products.items length', async ({ request }) => {
         const body = await getCartJson(request);
 
         expect(
@@ -99,7 +99,7 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         ).toBe(body.products.items.length);
     });
 
-    test('SC05 - non-negative numeric fields', async ({ request }) => {
+    test('@api @cart SC05 - non-negative numeric fields', async ({ request }) => {
         const body = await getCartJson(request);
 
         expect(body.subtotal, 'subtotal should be >= 0').toBeGreaterThanOrEqual(0);
@@ -110,7 +110,7 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
 
     // ── Sesión autenticada con producto ───────────────────────────────────────
 
-    test('SC06 - authenticated cart with one product has valid item structure', async ({ page, browserName }) => {
+    test('@api @cart SC06 - authenticated cart with one product has valid item structure', async ({ page, browserName }) => {
         test.setTimeout(90000);
         test.skip(browserName === 'firefox', 'Authenticated cart population via UI is currently unstable on firefox.');
 
@@ -179,7 +179,7 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         await new MainCart(page).clearCartIfPresent();
     });
 
-    test('SC07 - authenticated cart total conchrsistency with a product', async ({ page, browserName }) => {
+    test('@api @cart SC07 - authenticated cart total conchrsistency with a product', async ({ page, browserName }) => {
         test.setTimeout(90000);
         test.skip(browserName === 'firefox', 'Authenticated cart population via UI is currently unstable on firefox.');
 

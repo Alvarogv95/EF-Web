@@ -48,7 +48,7 @@ function assertBannerItems(items, label) {
 
 test.describe('Landing Config API - /api/v1/app/landing-config', () => {
 
-    test('LC01 - GET returns 200 with expected top-level structure', async ({ request }) => {
+    test('@api @site LC01 - GET returns 200 with expected top-level structure', async ({ request }) => {
         const body = await getLandingConfigJson(request);
 
         expect(body, 'Response should have "main_banners"').toHaveProperty('main_banners');
@@ -59,7 +59,7 @@ test.describe('Landing Config API - /api/v1/app/landing-config', () => {
         expect(body, 'Response should have "meta_data"').toHaveProperty('meta_data');
     });
 
-    test('LC02 - main_banners is a carousel with valid mobile and desktop variants', async ({ request }) => {
+    test('@api @site LC02 - main_banners is a carousel with valid mobile and desktop variants', async ({ request }) => {
         const { main_banners } = await getLandingConfigJson(request);
 
         expect(main_banners.type, 'main_banners.type should be "carousel"').toBe('carousel');
@@ -73,7 +73,7 @@ test.describe('Landing Config API - /api/v1/app/landing-config', () => {
         assertBannerItems(main_banners.desktop.items, 'main_banners.desktop');
     });
 
-    test('LC03 - secondary_banners is a carousel with valid mobile and desktop variants', async ({ request }) => {
+    test('@api @site LC03 - secondary_banners is a carousel with valid mobile and desktop variants', async ({ request }) => {
         const { secondary_banners } = await getLandingConfigJson(request);
 
         expect(secondary_banners.type, 'secondary_banners.type should be "carousel"').toBe('carousel');
@@ -87,7 +87,7 @@ test.describe('Landing Config API - /api/v1/app/landing-config', () => {
         assertBannerItems(secondary_banners.desktop.items, 'secondary_banners.desktop');
     });
 
-    test('LC04 - top_category_carousel has valid items with title, image and destination', async ({ request }) => {
+    test('@api @site LC04 - top_category_carousel has valid items with title, image and destination', async ({ request }) => {
         const { top_category_carousel } = await getLandingConfigJson(request);
 
         expect(top_category_carousel.type, 'top_category_carousel.type should be "carousel"').toBe('carousel');
@@ -109,7 +109,7 @@ test.describe('Landing Config API - /api/v1/app/landing-config', () => {
         }
     });
 
-    test('LC05 - bottom_category_carousel has valid items with title, image and destination', async ({ request }) => {
+    test('@api @site LC05 - bottom_category_carousel has valid items with title, image and destination', async ({ request }) => {
         const { bottom_category_carousel } = await getLandingConfigJson(request);
 
         expect(bottom_category_carousel.type, 'bottom_category_carousel.type should be "carousel"').toBe('carousel');
@@ -129,7 +129,7 @@ test.describe('Landing Config API - /api/v1/app/landing-config', () => {
         }
     });
 
-    test('LC06 - category carousel destinations are internal paths starting with /', async ({ request }) => {
+    test('@api @site LC06 - category carousel destinations are internal paths starting with /', async ({ request }) => {
         const { top_category_carousel, bottom_category_carousel } = await getLandingConfigJson(request);
 
         const allItems = [
@@ -145,7 +145,7 @@ test.describe('Landing Config API - /api/v1/app/landing-config', () => {
         }
     });
 
-    test('LC07 - information_items has 3 commitment items with title, description and image', async ({ request }) => {
+    test('@api @site LC07 - information_items has 3 commitment items with title, description and image', async ({ request }) => {
         const { information_items } = await getLandingConfigJson(request);
 
         expect(information_items, 'information_items should have "title"').toHaveProperty('title');
@@ -168,7 +168,7 @@ test.describe('Landing Config API - /api/v1/app/landing-config', () => {
         }
     });
 
-    test('LC08 - meta_data.seo_information has non-empty title, description and keywords', async ({ request }) => {
+    test('@api @site LC08 - meta_data.seo_information has non-empty title, description and keywords', async ({ request }) => {
         const { meta_data } = await getLandingConfigJson(request);
 
         expect(meta_data, 'meta_data should have "seo_information"').toHaveProperty('seo_information');
@@ -186,7 +186,7 @@ test.describe('Landing Config API - /api/v1/app/landing-config', () => {
         expect(seo.keywords.length, 'seo keywords should not be empty').toBeGreaterThan(0);
     });
 
-    test('LC09 - meta_data has notifications, server and is_new_customer', async ({ request }) => {
+    test('@api @site LC09 - meta_data has notifications, server and is_new_customer', async ({ request }) => {
         const { meta_data } = await getLandingConfigJson(request);
 
         expect(meta_data, 'meta_data should have "notifications"').toHaveProperty('notifications');

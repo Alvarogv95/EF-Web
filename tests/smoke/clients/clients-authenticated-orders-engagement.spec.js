@@ -21,7 +21,7 @@ const {
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
 
 test.describe('Clients authenticated orders and engagement smoke', () => {
-  test('@smoke authenticated orders/rewards/reminders should remain stable', async ({ page }) => {
+  test('@smoke @clients @orders authenticated orders/rewards/reminders should remain stable', async ({ page }) => {
     test.setTimeout(180000);
 
     test.skip(

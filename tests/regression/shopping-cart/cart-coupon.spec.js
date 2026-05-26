@@ -70,7 +70,7 @@ async function applyCouponCode(page, codeLabel, code) {
 // Objetivo:
 // Validar cupones en carrito sin depender de checkout.
 // Caso base: cupón inválido debe mostrar error y mantener total sin cambios.
-test('@regression invalid coupon should show error and keep cart total unchanged', async ({ page, browserName }) => {
+test('@regression @cart @coupon invalid coupon should show error and keep cart total unchanged', async ({ page, browserName }) => {
   test.setTimeout(120000);
   test.skip(browserName === 'firefox', 'Cart coupon regression is currently unstable on firefox due to intermittent PDP/cart setup closures.');
 
@@ -117,7 +117,7 @@ test('@regression invalid coupon should show error and keep cart total unchanged
 // Validar cupón válido en carrito:
 // 1) Debe aplicar sin mostrar error de cupón inválido.
 // 2) Debe dejar evidencia de aplicación (total menor o feedback de cupón aplicado).
-test('@regression valid coupon should apply and update cart summary signals', async ({ page, browserName }) => {
+test('@regression @cart @coupon valid coupon should apply and update cart summary signals', async ({ page, browserName }) => {
   test.setTimeout(120000);
   test.skip(browserName === 'firefox', 'Cart coupon regression is currently unstable on firefox due to intermittent PDP/cart setup closures.');
   test.skip(

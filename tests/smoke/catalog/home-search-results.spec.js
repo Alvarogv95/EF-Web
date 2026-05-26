@@ -38,7 +38,7 @@ async function submitSearchFromHome(page, search) {
 // 1) Escribir un termino valido en el input del header.
 // 2) Confirmar que el autocomplete consulta /api/search.
 // 3) Confirmar que el API y la UI regresan categorias/productos para esa busqueda.
-test('@smoke home search should return product results for peluches', async ({ page }) => {
+test('@smoke @catalog @search @home home search should return product results for peluches', async ({ page }) => {
   test.setTimeout(90000);
 
   const home = new HomePage(page);

@@ -19,7 +19,7 @@ const SEARCH_TERM = 'rosas';
 test.describe('Catalog — Búsqueda + Filtro Combinado', () => {
     test.describe.configure({ mode: 'serial', timeout: 120000 });
 
-    test('@regression search results should support combined sort and price filter', async ({ page }) => {
+    test('@regression @catalog @search @filters search results should support combined sort and price filter', async ({ page }) => {
         test.setTimeout(120000);
 
         const search = new Search(page);

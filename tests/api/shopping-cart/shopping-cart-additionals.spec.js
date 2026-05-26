@@ -112,7 +112,7 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         testInfo.skip(!additionalsBody, 'additionals body was not captured in beforeAll — environment did not expose additionals response');
     });
 
-    test('AD01 - response has count and items with matching length', () => {
+    test('@api @cart @additionals AD01 - response has count and items with matching length', () => {
         const body = additionalsBody;
         expect(body, 'Response should have "count"').toHaveProperty('count');
         expect(body, 'Response should have "items"').toHaveProperty('items');
@@ -121,11 +121,11 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         expect(body.items.length, 'items.length should match count').toBe(body.count);
     });
 
-    test('AD02 - at least one additional category is returned', () => {
+    test('@api @cart @additionals AD02 - at least one additional category is returned', () => {
         expect(additionalsBody.count, 'Additional categories count should be >= 0').toBeGreaterThanOrEqual(0);
     });
 
-    test('AD03 - each category has required fields with correct types', () => {
+    test('@api @cart @additionals AD03 - each category has required fields with correct types', () => {
         for (const category of additionalsBody.items) {
             expect(category, 'Category should have "category_name"').toHaveProperty('category_name');
             expect(category, 'Category should have "category_id"').toHaveProperty('category_id');
@@ -148,7 +148,7 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         }
     });
 
-    test('AD04 - category products.count matches products.items.length', () => {
+    test('@api @cart @additionals AD04 - category products.count matches products.items.length', () => {
         for (const category of additionalsBody.items) {
             const { products } = category;
             expect(products, `"${category.category_name}" products should have "count"`).toHaveProperty('count');
@@ -161,7 +161,7 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         }
     });
 
-    test('AD05 - category total_products matches products.count', () => {
+    test('@api @cart @additionals AD05 - category total_products matches products.count', () => {
         for (const category of additionalsBody.items) {
             expect(
                 category.total_products,
@@ -170,7 +170,7 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         }
     });
 
-    test('AD06 - each product has id, name, sku, price, discount, currency and pictures', () => {
+    test('@api @cart @additionals AD06 - each product has id, name, sku, price, discount, currency and pictures', () => {
         // Validate first 3 products from first 2 categories
         for (const category of additionalsBody.items.slice(0, 2)) {
             for (const product of category.products.items.slice(0, 3)) {
@@ -196,7 +196,7 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         }
     });
 
-    test('AD07 - product price > 0, discount >= 0, currency code is present', () => {
+    test('@api @cart @additionals AD07 - product price > 0, discount >= 0, currency code is present', () => {
         for (const category of additionalsBody.items.slice(0, 3)) {
             for (const product of category.products.items.slice(0, 3)) {
                 expect(product.price, `"${product.name}" price should be > 0`).toBeGreaterThan(0);
@@ -206,7 +206,7 @@ test.describe.serial('Shopping Cart Additionals API - /api/shopping-cart/additio
         }
     });
 
-    test('AD08 - each product has at least one picture with valid image content', () => {
+    test('@api @cart @additionals AD08 - each product has at least one picture with valid image content', () => {
         for (const category of additionalsBody.items.slice(0, 2)) {
             for (const product of category.products.items.slice(0, 3)) {
                 const pics = product.pictures;

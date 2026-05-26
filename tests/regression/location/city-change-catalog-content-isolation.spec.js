@@ -17,7 +17,7 @@ const { CatalogFilters } = require('../../../pages/components/catalog-filters');
 test.describe('Location — Aislamiento de contenido entre catálogos por ciudad', () => {
     test.describe.configure({ mode: 'serial', timeout: 120000 });
 
-    test('@regression changing city should load an isolated catalog with independent content', async ({ page, browserName, browser }) => {
+    test('@regression @catalog @location changing city should load an isolated catalog with independent content', async ({ page, browserName, browser }) => {
         test.setTimeout(120000);
 
         const locationSelector = new LocationSelector(page);

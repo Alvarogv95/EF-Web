@@ -70,7 +70,7 @@ async function assertGuestRouteBlocked(page, loginPage, route, protectedContentL
 // 2) Cerrar sesion y confirmar estado invitado.
 // 3) Como invitado, /clients/orders no debe exponer contenido protegido.
 // 4) Como invitado, /clients/orders/:id no debe exponer detalle del pedido.
-test('@smoke guest should be blocked from mis pedidos and order detail routes', async ({ page }) => {
+test('@smoke @orders guest should be blocked from mis pedidos and order detail routes', async ({ page }) => {
   test.skip(
     !process.env.EF_USER || !process.env.EF_PASS,
     'Set EF_USER and EF_PASS to enable the orders auth guard smoke.'

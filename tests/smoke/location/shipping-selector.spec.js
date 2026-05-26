@@ -13,7 +13,7 @@ const {
 // 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
 
-test('@smoke User can select delivery date from home before viewing gifts', async ({ page }) => {
+test('@smoke @location @shipping User can select delivery date from home before viewing gifts', async ({ page }) => {
   test.setTimeout(60000);
 
   const home = new HomePage(page);

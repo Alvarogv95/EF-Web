@@ -21,7 +21,7 @@ test.describe('Login — Credenciales Inválidas (UI)', () => {
     // de login y muestra un diálogo de error separado ("No encontramos este correo")
     // con opciones para crear cuenta o reintentar. Valida que el sitio informa al
     // usuario de forma clara y no lo autentica.
-    test('@smoke login with non-existent email should show error dialog', async ({ page }) => {
+    test('@smoke @auth @login login with non-existent email should show error dialog', async ({ page }) => {
         test.setTimeout(60000);
         const loginPage = new LoginPage(page);
 
@@ -71,7 +71,7 @@ test.describe('Login — Credenciales Inválidas (UI)', () => {
     // formulario de login abierto y marca el campo de contraseña con clase de error
     // Vuetify (v-field--error — borde e ícono rojos). No se muestra texto de error
     // explícito. El usuario no queda autenticado.
-    test('@smoke login with wrong password should mark password field as error', async ({ page }) => {
+    test('@smoke @auth @login login with wrong password should mark password field as error', async ({ page }) => {
         test.setTimeout(60000);
         const loginPage = new LoginPage(page);
 
@@ -120,7 +120,7 @@ test.describe('Login — Credenciales Inválidas (UI)', () => {
     // Spec 3: El formulario de login valida el formato del correo en el lado del cliente.
     // Ingresar un email malformado (sin @) debe mostrar un error de validación
     // sin necesidad de hacer un request al servidor.
-    test('@smoke login form should validate email format client-side', async ({ page }) => {
+    test('@smoke @auth @login login form should validate email format client-side', async ({ page }) => {
         test.setTimeout(60000);
         const loginPage = new LoginPage(page);
 
@@ -177,7 +177,7 @@ test.describe('Login — Credenciales Inválidas (UI)', () => {
     // Spec 4: Enviar el formulario de login con contraseña vacía no autentica al usuario
     // y el formulario permanece disponible para re-intentar. Valida que el campo
     // de contraseña tiene la restricción "required" activa.
-    test('@smoke login form should not submit with empty password', async ({ page }) => {
+    test('@smoke @auth @login login form should not submit with empty password', async ({ page }) => {
         test.setTimeout(60000);
         const loginPage = new LoginPage(page);
 

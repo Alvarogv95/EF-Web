@@ -16,7 +16,7 @@ async function getFooterJson(request) {
 
 test.describe('CMS Footer API - /api/cms/footer', () => {
 
-    test('CF01 - GET returns 200 with expected top-level structure', async ({ request }) => {
+    test('@api @site @footer CF01 - GET returns 200 with expected top-level structure', async ({ request }) => {
         const body = await getFooterJson(request);
 
         expect(body, 'Response should have "sections"').toHaveProperty('sections');
@@ -27,13 +27,13 @@ test.describe('CMS Footer API - /api/cms/footer', () => {
         expect(Array.isArray(body.sections), '"sections" should be an array').toBe(true);
     });
 
-    test('CF02 - sections contains exactly 3 navigation sections', async ({ request }) => {
+    test('@api @site @footer CF02 - sections contains exactly 3 navigation sections', async ({ request }) => {
         const { sections } = await getFooterJson(request);
 
         expect(sections.length, 'Footer should have exactly 3 sections').toBe(3);
     });
 
-    test('CF03 - each section has title, count and items with matching length', async ({ request }) => {
+    test('@api @site @footer CF03 - each section has title, count and items with matching length', async ({ request }) => {
         const { sections } = await getFooterJson(request);
 
         for (const section of sections) {
@@ -54,7 +54,7 @@ test.describe('CMS Footer API - /api/cms/footer', () => {
         }
     });
 
-    test('CF04 - each section item has title and valid destination', async ({ request }) => {
+    test('@api @site @footer CF04 - each section item has title and valid destination', async ({ request }) => {
         const { sections } = await getFooterJson(request);
 
         for (const section of sections) {
@@ -74,7 +74,7 @@ test.describe('CMS Footer API - /api/cms/footer', () => {
         }
     });
 
-    test('CF05 - contact_us has valid count, items and each item has image + destination', async ({ request }) => {
+    test('@api @site @footer CF05 - contact_us has valid count, items and each item has image + destination', async ({ request }) => {
         const { contact_us } = await getFooterJson(request);
 
         expect(contact_us, 'contact_us should have "title"').toHaveProperty('title');
@@ -101,7 +101,7 @@ test.describe('CMS Footer API - /api/cms/footer', () => {
         }
     });
 
-    test('CF06 - payment_methods has valid count, items and each item has image', async ({ request }) => {
+    test('@api @site @footer CF06 - payment_methods has valid count, items and each item has image', async ({ request }) => {
         const { payment_methods } = await getFooterJson(request);
 
         expect(payment_methods, 'payment_methods should have "title"').toHaveProperty('title');
@@ -122,7 +122,7 @@ test.describe('CMS Footer API - /api/cms/footer', () => {
         }
     });
 
-    test('CF07 - all image content values point to the CDN domain', async ({ request }) => {
+    test('@api @site @footer CF07 - all image content values point to the CDN domain', async ({ request }) => {
         const { contact_us, payment_methods } = await getFooterJson(request);
 
         const allImageUrls = [
@@ -137,7 +137,7 @@ test.describe('CMS Footer API - /api/cms/footer', () => {
         }
     });
 
-    test('CF08 - meta_data has notifications, server and is_new_customer', async ({ request }) => {
+    test('@api @site @footer CF08 - meta_data has notifications, server and is_new_customer', async ({ request }) => {
         const { meta_data } = await getFooterJson(request);
 
         expect(meta_data, 'meta_data should have "notifications"').toHaveProperty('notifications');

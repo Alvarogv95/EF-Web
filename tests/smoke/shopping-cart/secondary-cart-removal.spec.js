@@ -62,7 +62,7 @@ async function openMainCartWithRetry(page) {
 // Validaciones clave:
 // 1) El secondary cart muestra producto y permite eliminarlo.
 // 2) Al abrir /shoppingcart se muestra empty state.
-test('@smoke should remove product from secondary cart and keep main cart empty', async ({ page, browserName }) => {
+test('@smoke @cart should remove product from secondary cart and keep main cart empty', async ({ page, browserName }) => {
   test.setTimeout(180000);
   test.skip(browserName === 'firefox', 'Secondary cart removal smoke is currently unstable on firefox due to intermittent PDP/cart setup closures.');
   const secondaryCart = new SecondaryCart(page);

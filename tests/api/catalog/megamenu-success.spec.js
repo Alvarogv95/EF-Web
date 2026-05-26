@@ -75,14 +75,14 @@ test.describe('Megamenu-API', () => {
     return resolved;
   }
 
-  test('MM01 - Obtener megamenu exitosamente', async ({ request }) => {
+  test('@api @catalog @megamenu MM01 - Obtener megamenu exitosamente', async ({ request }) => {
     const resolved = await getMegamenuPayloadOrSkip(request);
 
     expect(resolved.body).toHaveProperty('count');
     expect(resolved.body).toHaveProperty('items');
   });
 
-  test('MM02 - Validación estructura raíz', async ({ request }) => {
+  test('@api @catalog @megamenu MM02 - Validación estructura raíz', async ({ request }) => {
     const resolved = await getMegamenuPayloadOrSkip(request);
     const body = resolved.body;
 
@@ -92,7 +92,7 @@ test.describe('Megamenu-API', () => {
     expect(Array.isArray(body.items)).toBe(true);
   });
 
-  test('MM03 - Validación estructura de items', async ({ request }) => {
+  test('@api @catalog @megamenu MM03 - Validación estructura de items', async ({ request }) => {
     const resolved = await getMegamenuPayloadOrSkip(request);
     const item = resolved.body.items[0];
 
@@ -104,7 +104,7 @@ test.describe('Megamenu-API', () => {
     expect(item).toHaveProperty('children');
   });
 
-  test('MM05 - Validación destination', async ({ request }) => {
+  test('@api @catalog @megamenu MM05 - Validación destination', async ({ request }) => {
     const resolved = await getMegamenuPayloadOrSkip(request);
     const destination = resolved.body.items[0]?.destination;
 
@@ -112,7 +112,7 @@ test.describe('Megamenu-API', () => {
     expect(destination).toHaveProperty('content');
   });
 
-  test('MM06 - Validación banners', async ({ request }) => {
+  test('@api @catalog @megamenu MM06 - Validación banners', async ({ request }) => {
     const resolved = await getMegamenuPayloadOrSkip(request);
     const banners = resolved.body.items[0]?.options?.banners;
 
@@ -120,7 +120,7 @@ test.describe('Megamenu-API', () => {
     expect(banners).toHaveProperty('items');
   });
 
-  test('MM07 - Validación children', async ({ request }) => {
+  test('@api @catalog @megamenu MM07 - Validación children', async ({ request }) => {
     const resolved = await getMegamenuPayloadOrSkip(request);
     const children = resolved.body.items[0]?.children;
 

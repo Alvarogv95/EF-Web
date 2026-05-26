@@ -77,7 +77,7 @@ test.describe('Search direct routes', () => {
    * Validar que la ruta global /product/search/:searchText renderiza catálogo
    * sin depender del autocomplete del header.
    */
-  test('@smoke direct global search route should render results and controls', async ({ page }) => {
+  test('@smoke @catalog @search @site direct global search route should render results and controls', async ({ page }) => {
     test.setTimeout(60000);
     const search = new Search(page);
     const routeTerm = toRouteSegment(VALID_SEARCH_TERM);
@@ -110,7 +110,7 @@ test.describe('Search direct routes', () => {
    * Validar la ruta de búsqueda con scope de tienda/ciudad:
    * /{store}/{city}/search/:searchText
    */
-  test('@smoke direct city-scoped search route should keep city context and render results', async ({ page }) => {
+  test('@smoke @catalog @search @site direct city-scoped search route should keep city context and render results', async ({ page }) => {
     test.setTimeout(60000);
     const search = new Search(page);
     const routeTerm = toRouteSegment(VALID_SEARCH_TERM);
@@ -147,7 +147,7 @@ test.describe('Search direct routes', () => {
    * Objetivo:
    * Validar que una ruta directa de búsqueda sin coincidencias no rompe la UI.
    */
-  test('@smoke direct search route with no-results term should not crash', async ({ page }) => {
+  test('@smoke @catalog @search @site direct search route with no-results term should not crash', async ({ page }) => {
     test.setTimeout(60000);
     const routeTerm = toRouteSegment(NO_RESULTS_TERM);
     const cityScopedNoResultsPath = `${catalogPath}/search/${routeTerm}`;

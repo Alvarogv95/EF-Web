@@ -1,7 +1,4 @@
 const { test, expect } = require('@playwright/test');
-const { HomePage } = require('../../../pages/home.page');
-const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
-const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { MainCart } = require('../../../pages/main.cart');
 const { Checkout } = require('../../../pages/checkout');
 const { LoginPage } = require('../../../pages/login.page');
@@ -10,6 +7,11 @@ const {
   LOCATION_GUADALAJARA,
 } = require('../../../pages/components/location-selector');
 const { catalogPath } = require('../../../helpers/routes.helper');
+const {
+  resolveCartLocation,
+  seedCartWithKnownProduct,
+  clearCartProductsByApi,
+} = require('../../helpers/cart-api.helper');
 
 // Objetivo:
 // Validar el flujo de checkout city change recovery en regression para el modulo de checkout.
@@ -142,25 +144,16 @@ async function openLocationDialogFromCart(mainCart, locationSelector) {
   throw new Error('Could not open the location dialog from shopping cart after retries.');
 }
 
-async function ensureCartWithOneProduct(page, home, secondaryCart, mainCart) {
-  await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
-  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-  await mainCart.clearCartIfPresent().catch(() => {});
-
-  await page.goto(catalogPath, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-  await home.dismissAppBannerIfPresent();
-  await home.dismissNotificationsIfPresent();
-  await expect(page).toHaveURL(/florerias|nuevo-leon|monterrey/i, { timeout: 20000 });
-
-  await addFirstProductToCart(page);
-  await secondaryCart.waitForSecondaryCart();
-  await secondaryCart.validateGoToCartButton();
-  await secondaryCart.goToCart();
-
+async function ensureCartWithOneProduct(page, context, mainCart, cityPath = catalogPath) {
+  // Preparamos el carrito por API para que el spec valide recuperación por
+  // cambio de ciudad sin depender de PDP/disponibilidad visual de catálogo.
+  const cartLocation = await resolveCartLocation(page, context, { cityPath });
+  await seedCartWithKnownProduct(page, cartLocation);
+  await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 });
   await expect(page).toHaveURL(/shoppingcart/, { timeout: 15000 });
   await mainCart.validateBasicCartInfo();
   await mainCart.validateButtonProceedToCheckout();
+  return cartLocation;
 }
 
 async function advanceCheckoutToPayment(page, checkout) {
@@ -289,7 +282,7 @@ async function advanceCheckoutToPayment(page, checkout) {
 // 1) Llegar a "Completa el pago".
 // 2) Cambiar ciudad (header o fallback en carrito).
 // 3) Recuperar el flujo y volver a llegar a pago con OXXO seleccionable.
-test('@regression checkout should recover after city change near payment', async ({ page, browserName }) => {
+test('@regression @checkout @location checkout should recover after city change near payment', async ({ page, context, browserName }) => {
   test.setTimeout(300000);
   test.skip(browserName !== 'chromium', 'Checkout city-change recovery is currently stabilized on chromium only.');
 
@@ -300,24 +293,27 @@ test('@regression checkout should recover after city change near payment', async
   let scheduleSkipReason = null;
 
   const loginPage = new LoginPage(page);
-  const home = new HomePage(page);
-  const secondaryCart = new SecondaryCart(page);
   const mainCart = new MainCart(page);
   const checkout = new Checkout(page);
   const locationSelector = new LocationSelector(page);
   let canContinueFlow = true;
+  let cartLocation = null;
 
   await test.step('login and reach checkout payment step', async () => {
     await loginPage.login(email, password);
     await expect(page.getByTestId('user-menu-activator')).toContainText(/hola/i, { timeout: 15000 });
 
-    await ensureCartWithOneProduct(page, home, secondaryCart, mainCart);
+    cartLocation = await ensureCartWithOneProduct(page, context, mainCart);
 
-    const entrySignals = await mainCart.collectCheckoutEntrySignals({ resolveDateDialog: true });
-    if (!entrySignals.navigatedToCheckout) {
+    await page.goto('/checkout', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    const checkoutOpened = await checkout.titleCheckout.isVisible().catch(() => false)
+      || await checkout.phoneInput.isVisible().catch(() => false)
+      || await checkout.isPaymentStepActive();
+    if (!checkoutOpened) {
       test.info().annotations.push({
         type: 'checkout-unavailable-before-city-change',
-        description: `Checkout did not open before city change. Signals: ${JSON.stringify(entrySignals)}`,
+        description: `Checkout did not open before city change. URL: ${page.url()}`,
       });
       canContinueFlow = false;
       return;
@@ -404,16 +400,12 @@ test('@regression checkout should recover after city change near payment', async
     if (!canContinueFlow) return;
     const cartItemsCount = await mainCart.containerItems.count().catch(() => 0);
     if (cartItemsCount === 0) {
-      await page.goto(`/${LOCATION_GUADALAJARA.slug}`, { waitUntil: 'domcontentloaded', timeout: 20000 });
-      await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-      await home.dismissAppBannerIfPresent();
-      await home.dismissNotificationsIfPresent();
-
-      await addFirstProductToCart(page);
-      await secondaryCart.waitForSecondaryCart();
-      await secondaryCart.validateGoToCartButton();
-      await secondaryCart.goToCart();
-      await expect(page).toHaveURL(/shoppingcart/, { timeout: 15000 });
+      cartLocation = await ensureCartWithOneProduct(
+        page,
+        context,
+        mainCart,
+        `/${LOCATION_GUADALAJARA.slug}`
+      );
     }
 
     await mainCart.validateButtonProceedToCheckout();
@@ -437,4 +429,9 @@ test('@regression checkout should recover after city change near payment', async
   });
 
   if (scheduleSkipReason) test.skip(true, scheduleSkipReason);
+
+  await test.step('cleanup cart (best effort)', async () => {
+    if (!cartLocation) return;
+    await clearCartProductsByApi(page, cartLocation).catch(() => {});
+  });
 });

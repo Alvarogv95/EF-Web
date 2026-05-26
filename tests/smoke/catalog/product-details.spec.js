@@ -15,7 +15,7 @@ const { SelectDate } = require('../../../helpers/DateToday.helper');
 // Spec 1: Navega al catálogo, abre el primer PDP disponible y valida que todos
 // los elementos de la página de detalle de producto estén visibles y correctos
 // (imagen, título, precio, botón de agregar, selector de entrega, etc.).
-test('@smoke should render product details UI correctly', async ({ page }) => {
+test('@smoke @catalog @pdp should render product details UI correctly', async ({ page }) => {
   const detailsProduct = new DetailsProducto(page);
 
   await page.goto(catalogPath);
@@ -28,7 +28,7 @@ test('@smoke should render product details UI correctly', async ({ page }) => {
 // Spec 2: Valida que al hacer clic en "Agregar al carrito" sin fecha de entrega
 // seleccionada, el sitio muestra el diálogo "¿Cuándo lo entregamos?" con botón
 // de confirmar — protegiendo contra agregar sin fecha.
-test('@smoke should request delivery date before adding a product from PDP', async ({ page }) => {
+test('@smoke @catalog @pdp should request delivery date before adding a product from PDP', async ({ page }) => {
   const detailsProduct = new DetailsProducto(page);
 
   await page.goto(catalogPath);
@@ -42,7 +42,7 @@ test('@smoke should request delivery date before adding a product from PDP', asy
 // Spec 3: Flujo completo PDP → Agregar al carrito → Secondary cart.
 // Selecciona una fecha de entrega, confirma, agrega el producto y valida que
 // el secondary cart aparezca con el mismo nombre y precio que el PDP.
-test('@smoke adding a product from PDP should open secondary cart with correct info', async ({ page }) => {
+test('@smoke @catalog @pdp adding a product from PDP should open secondary cart with correct info', async ({ page }) => {
   test.setTimeout(60000);
   const detailsProduct = new DetailsProducto(page);
   const secondaryCart = new SecondaryCart(page);
@@ -105,7 +105,7 @@ test('@smoke adding a product from PDP should open secondary cart with correct i
 // Spec 4: Flujo completo PDP → Secondary cart → Main cart.
 // Después de agregar el producto, navega al carrito principal y valida que
 // el producto esté presente con nombre, cantidad inicial 1 y botón de checkout.
-test('@smoke product added from PDP should appear correctly in main cart', async ({ page }) => {
+test('@smoke @catalog @pdp product added from PDP should appear correctly in main cart', async ({ page }) => {
   test.setTimeout(60000);
   const detailsProduct = new DetailsProducto(page);
   const secondaryCart = new SecondaryCart(page);

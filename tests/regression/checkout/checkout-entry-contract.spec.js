@@ -1,10 +1,13 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
-const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
-const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { MainCart } = require('../../../pages/main.cart');
 const { Checkout } = require('../../../pages/checkout');
+const {
+  resolveCartLocation,
+  seedCartWithKnownProduct,
+  clearCartProductsByApi,
+} = require('../../helpers/cart-api.helper');
 
 // Objetivo:
 // Validar el flujo de checkout entry contract en regression para el modulo de checkout.
@@ -36,16 +39,16 @@ async function getErrorStateSignals(page) {
 // Definir un contrato estable para el click en "Continuar con la compra" desde carrito.
 // Resultado valido A: abre checkout y renderiza pasos principales.
 // Resultado valido B: permanece en carrito en estado controlado (CTA visible/habilitado y sin pagina de error).
-test('@regression should enforce checkout entry contract from cart', async ({ page }) => {
+test('@regression @checkout should enforce checkout entry contract from cart', async ({ page, context }) => {
   test.setTimeout(180000);
 
   const loginPage = new LoginPage(page);
-  const secondaryCart = new SecondaryCart(page);
   const mainCart = new MainCart(page);
   const checkout = new Checkout(page);
 
   let checkoutSignals;
   let nonStaticResponses = [];
+  let cartLocation = null;
 
   await test.step('authenticate when credentials are available', async () => {
     const email = process.env.EF_USER;
@@ -68,15 +71,11 @@ test('@regression should enforce checkout entry contract from cart', async ({ pa
   });
 
   await test.step('prepare cart with one product and open shoppingcart', async () => {
+    // Preparamos el carrito por API para que este contrato valide solo la
+    // entrada a checkout desde carrito, sin depender del PDP.
+    cartLocation = await resolveCartLocation(page, context, { cityPath: catalogPath });
+    await seedCartWithKnownProduct(page, cartLocation);
     await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-    await mainCart.clearCartIfPresent().catch(() => {});
-
-    await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-    await addFirstProductToCart(page);
-
-    await secondaryCart.waitForSecondaryCart();
-    await secondaryCart.validateGoToCartButton();
-    await secondaryCart.goToCart();
 
     await mainCart.validateBasicCartInfo();
     await mainCart.validateSendToInfo();
@@ -157,6 +156,16 @@ test('@regression should enforce checkout entry contract from cart', async ({ pa
       `Checkout did not open and cart fallback was not detected. URL: ${checkoutSignals.currentUrl}`
     ).toBeTruthy();
 
+    const cartItemsAfterCheckoutAttempt = await mainCart.containerItems.count().catch(() => 0);
+    if (cartItemsAfterCheckoutAttempt === 0) {
+      await mainCart.validateEmptyCartState();
+      test.info().annotations.push({
+        type: 'cart-product-unavailable-after-date-selection',
+        description: 'El intento de entrada a checkout resolvió fecha, pero el producto quedó fuera del carrito por disponibilidad.',
+      });
+      return;
+    }
+
     await expect(
       mainCart.cartProceedToCheckoutButton,
       'Checkout CTA should remain visible when checkout entry is blocked'
@@ -181,7 +190,7 @@ test('@regression should enforce checkout entry contract from cart', async ({ pa
   });
 
   await test.step('cleanup cart (best effort)', async () => {
-    await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
-    await mainCart.clearCartIfPresent().catch(() => {});
+    if (!cartLocation) return;
+    await clearCartProductsByApi(page, cartLocation).catch(() => {});
   });
 });

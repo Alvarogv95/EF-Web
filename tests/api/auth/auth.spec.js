@@ -39,7 +39,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
 
     test.describe('GET /api/auth/session', () => {
 
-        test('AS01 - returns 200 with JSON content-type', async ({ request }) => {
+        test('@api @auth AS01 - returns 200 with JSON content-type', async ({ request }) => {
             const res = await request.get('/api/auth/session');
             expect(res.status(), 'session should return 200').toBe(200);
             expect(
@@ -48,7 +48,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
             ).toContain('application/json');
         });
 
-        test('AS02 - anonymous session returns empty object', async ({ request }) => {
+        test('@api @auth AS02 - anonymous session returns empty object', async ({ request }) => {
             const body = await (await request.get('/api/auth/session')).json();
             expect(
                 typeof body,
@@ -68,7 +68,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
 
     test.describe('GET /api/auth/csrf', () => {
 
-        test('AC01 - returns 200 with a csrfToken field', async ({ request }) => {
+        test('@api @auth AC01 - returns 200 with a csrfToken field', async ({ request }) => {
             const res = await request.get('/api/auth/csrf');
             expect(res.status(), 'csrf should return 200').toBe(200);
 
@@ -78,7 +78,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
             expect(body.csrfToken.length, 'csrfToken should not be empty').toBeGreaterThan(0);
         });
 
-        test('AC02 - csrfToken is a hex string of sufficient length', async ({ request }) => {
+        test('@api @auth AC02 - csrfToken is a hex string of sufficient length', async ({ request }) => {
             const { csrfToken } = await (await request.get('/api/auth/csrf')).json();
             expect(
                 csrfToken,
@@ -90,7 +90,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
             ).toBeGreaterThanOrEqual(32);
         });
 
-        test('AC03 - every response returns a non-empty hex token (request-scoped)', async ({ request }) => {
+        test('@api @auth AC03 - every response returns a non-empty hex token (request-scoped)', async ({ request }) => {
             /**
              * NextAuth generates a fresh CSRF token per anonymous request when
              * there is no existing next-auth.csrf-token cookie. Each call is
@@ -118,7 +118,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
 
     test.describe('GET /api/auth/providers', () => {
 
-        test('AP01 - returns 200 with at least the credentials provider', async ({ request }) => {
+        test('@api @auth AP01 - returns 200 with at least the credentials provider', async ({ request }) => {
             const res = await request.get('/api/auth/providers');
             expect(res.status(), 'providers should return 200').toBe(200);
 
@@ -126,7 +126,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
             expect(body, 'Response should include "credentials" provider').toHaveProperty('credentials');
         });
 
-        test('AP02 - each provider has id, name, type, signinUrl and callbackUrl', async ({ request }) => {
+        test('@api @auth AP02 - each provider has id, name, type, signinUrl and callbackUrl', async ({ request }) => {
             const body = await (await request.get('/api/auth/providers')).json();
 
             for (const [key, provider] of Object.entries(body)) {
@@ -144,12 +144,12 @@ test.describe('Auth API - NextAuth endpoints', () => {
             }
         });
 
-        test('AP03 - credentials provider has correct type', async ({ request }) => {
+        test('@api @auth AP03 - credentials provider has correct type', async ({ request }) => {
             const { credentials } = await (await request.get('/api/auth/providers')).json();
             expect(credentials.type, 'credentials.type should be "credentials"').toBe('credentials');
         });
 
-        test('AP04 - OAuth providers (facebook, google) have type "oauth"', async ({ request }) => {
+        test('@api @auth AP04 - OAuth providers (facebook, google) have type "oauth"', async ({ request }) => {
             const body = await (await request.get('/api/auth/providers')).json();
             const oauthProviders = Object.values(body).filter(p => p.id !== 'credentials');
 
@@ -169,7 +169,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
 
     test.describe('GET /api/auth/customer/state', () => {
 
-        test('ACS01 - returns 204 No Content for anonymous requests', async ({ request }) => {
+        test('@api @auth ACS01 - returns 204 No Content for anonymous requests', async ({ request }) => {
             const res = await request.get('/api/auth/customer/state');
             expect(
                 res.status(),
@@ -177,7 +177,7 @@ test.describe('Auth API - NextAuth endpoints', () => {
             ).toBe(204);
         });
 
-        test('ACS02 - response body is empty', async ({ request }) => {
+        test('@api @auth ACS02 - response body is empty', async ({ request }) => {
             const res = await request.get('/api/auth/customer/state');
             const text = await res.text();
             expect(

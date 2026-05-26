@@ -95,7 +95,7 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA01 – top-level structure ───────────────────────────────────────────
 
-    test('CA01 - GET returns 200 with count, items and meta_data', async () => {
+    test('@api @clients @addresses CA01 - GET returns 200 with count, items and meta_data', async () => {
         expect(addressBody, 'Response should have "count"').toHaveProperty('count');
         expect(addressBody, 'Response should have "items"').toHaveProperty('items');
         expect(addressBody, 'Response should have "meta_data"').toHaveProperty('meta_data');
@@ -106,13 +106,13 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA02 – count / length consistency ───────────────────────────────────
 
-    test('CA02 - count matches items array length', async () => {
+    test('@api @clients @addresses CA02 - count matches items array length', async () => {
         expect(addressBody.items.length, 'items.length should equal count').toBe(addressBody.count);
     });
 
     // ─── CA03 – QA account has saved addresses ────────────────────────────────
 
-    test('CA03 - QA test account has at least one saved address', async () => {
+    test('@api @clients @addresses CA03 - QA test account has at least one saved address', async () => {
         expect(
             addressBody.count,
             'The QA account should have at least 1 saved address'
@@ -121,7 +121,7 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA04 – top-level item fields ────────────────────────────────────────
 
-    test('CA04 - each address item has required top-level fields with correct types', async () => {
+    test('@api @clients @addresses CA04 - each address item has required top-level fields with correct types', async () => {
         for (const item of addressBody.items) {
             expect(item, 'Item should have "id"').toHaveProperty('id');
             expect(item, 'Item should have "last_used"').toHaveProperty('last_used');
@@ -139,7 +139,7 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA05 – addressee shape ───────────────────────────────────────────────
 
-    test('CA05 - each addressee has name, phone_number and lada', async () => {
+    test('@api @clients @addresses CA05 - each addressee has name, phone_number and lada', async () => {
         for (const item of addressBody.items) {
             const { addressee } = item;
 
@@ -161,7 +161,7 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA06 – address shape ─────────────────────────────────────────────────
 
-    test('CA06 - each address has street, number, neighborhood, zip_code, state and city', async () => {
+    test('@api @clients @addresses CA06 - each address has street, number, neighborhood, zip_code, state and city', async () => {
         for (const item of addressBody.items) {
             const { address } = item;
 
@@ -190,7 +190,7 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA07 – address type ──────────────────────────────────────────────────
 
-    test('CA07 - address.type has id, name, description and image with valid URL', async () => {
+    test('@api @clients @addresses CA07 - address.type has id, name, description and image with valid URL', async () => {
         for (const item of addressBody.items) {
             const { type } = item.address;
 
@@ -209,7 +209,7 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA08 – address location ──────────────────────────────────────────────
 
-    test('CA08 - address.location has valid latitude and longitude strings', async () => {
+    test('@api @clients @addresses CA08 - address.location has valid latitude and longitude strings', async () => {
         for (const item of addressBody.items) {
             const { location } = item.address;
             if (!location) continue; // location is optional in some entries
@@ -231,7 +231,7 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA09 – exactly one last_used address ─────────────────────────────────
 
-    test('CA09 - exactly one address has last_used = true', async () => {
+    test('@api @clients @addresses CA09 - exactly one address has last_used = true', async () => {
         const lastUsed = addressBody.items.filter(item => item.last_used === true);
         expect(
             lastUsed.length,
@@ -241,7 +241,7 @@ test.describe.serial('Customer Address API — /api/customer/address', () => {
 
     // ─── CA10 – anonymous request ─────────────────────────────────────────────
 
-    test('CA10 - anonymous GET returns 4xx or 5xx (endpoint requires auth)', async ({ request }) => {
+    test('@api @clients @addresses CA10 - anonymous GET returns 4xx or 5xx (endpoint requires auth)', async ({ request }) => {
         const res = await request.get(ENDPOINT);
         expect(
             res.status(),

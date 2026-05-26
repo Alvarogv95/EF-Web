@@ -37,7 +37,7 @@ function assertProductQueryLocation(response) {
 }
 
 test.describe('Location — Home search uses selected city catalog context', () => {
-  test('@regression home location search should request Monterrey catalog after selecting Nuevo Leon', async ({ page }) => {
+  test('@regression @catalog @search @location @home home location search should request Monterrey catalog after selecting Nuevo Leon', async ({ page }) => {
     test.setTimeout(120000);
 
     const home = new HomePage(page);

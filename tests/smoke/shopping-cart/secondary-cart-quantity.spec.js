@@ -1,5 +1,4 @@
 const { test, expect } = require('@playwright/test');
-const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { MainCart } = require('../../../pages/main.cart');
 const t = require('../../../helpers/storefront.testids');
 const {
@@ -139,7 +138,7 @@ test.describe('Secondary cart quantity controls', () => {
     );
   });
 
-  test('@smoke home location + pdp add-to-cart should allow + and - in secondary cart', async ({ page }) => {
+  test('@smoke @cart @quantity home location + pdp add-to-cart should allow + and - in secondary cart', async ({ page }) => {
     test.setTimeout(120000);
     const mainCart = new MainCart(page);
 
