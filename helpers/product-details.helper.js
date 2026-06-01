@@ -14,9 +14,9 @@ function isLikelyPdpUrl(url) {
     return /\/florerias-[^/]+\/[^/?#]+\/[^/?#]+/i.test(url);
 }
 
-async function navigateToUrlSafely(page, targetUrl) {
+async function navigateToUrlSafely(page, targetUrl, timeout = 12000) {
     try {
-        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout });
         return true;
     } catch (error) {
         if (isNavigationInterruption(error)) {
@@ -32,32 +32,53 @@ async function isDeliveryGateVisible(page) {
 }
 
 async function getListingProductCandidates(page, maxCandidates = 6) {
-    const productNameLocator = page.locator(
-        '.text-black-primary.text-truncate.text-ellipsis.body-1-regular, article h2, article h3, article p'
-    );
+    const productCardLocator = page.locator('article');
 
     await expect
-        .poll(async () => productNameLocator.count().catch(() => 0), {
+        .poll(async () => productCardLocator.count().catch(() => 0), {
             timeout: 15000,
-            message: 'No visible product names were found in the listing',
+            message: 'No visible product cards were found in the listing',
         })
         .toBeGreaterThan(0);
 
-    return productNameLocator.evaluateAll((nodes, limit) =>
-        nodes
-            .map((node) => {
-                const link = node.closest('a');
+    return productCardLocator.evaluateAll((cards, limit) => {
+        const seenHrefs = new Set();
+
+        return cards
+            .map((card) => {
+                const links = [...card.querySelectorAll('a[href*="/florerias-"]')];
+                const link = links.find((candidate) => candidate.textContent?.trim())
+                    || links.find((candidate) => candidate.querySelector('img[alt]'))
+                    || links[0];
+                const href = link?.getAttribute('href') || '';
+                const imageAlt = link?.querySelector('img[alt]')?.getAttribute('alt') || '';
+                const rawName = (link?.textContent || imageAlt || '').replace(/\s+/g, ' ').trim();
+                const skuFromHref = href.split('?')[0].split('/').filter(Boolean).pop() || '';
+                const name = skuFromHref && rawName.endsWith(` ${skuFromHref}`)
+                    ? rawName.slice(0, -skuFromHref.length).trim()
+                    : rawName;
+
                 return {
-                    href: link?.getAttribute('href') || '',
-                    name: (node.textContent || '').trim(),
+                    href,
+                    name,
                 };
             })
-            .filter((candidate) => candidate.href && candidate.name)
-            .slice(0, limit),
-    maxCandidates);
+            .filter((candidate) => {
+                if (!candidate.href || !candidate.name || seenHrefs.has(candidate.href)) {
+                    return false;
+                }
+
+                seenHrefs.add(candidate.href);
+                return true;
+            })
+            .slice(0, limit);
+    }, maxCandidates);
 }
 
 async function openFirstProductDetailsFromListing(page, detailsProduct, listingPath) {
+    const startedAt = Date.now();
+    const maxOpenDurationMs = 45000;
+
     // Bail out immediately if the listing page is gated by a location selector.
     // Trying to navigate to candidate PDPs when the gate is active always redirects
     // back to the listing, so we would burn the entire test timeout looping.
@@ -70,6 +91,10 @@ async function openFirstProductDetailsFromListing(page, detailsProduct, listingP
     const listingUrl = new URL(listingPath, page.url());
 
     for (let index = 0; index < candidates.length; index++) {
+        if (Date.now() - startedAt > maxOpenDurationMs) {
+            throw new Error('Could not open a stable PDP before the product navigation budget expired.');
+        }
+
         const candidate = candidates[index];
 
         if (index > 0 && listingPath) {
@@ -86,6 +111,10 @@ async function openFirstProductDetailsFromListing(page, detailsProduct, listingP
         let openedCandidate = false;
 
         for (const targetUrl of navigationAttempts) {
+            if (Date.now() - startedAt > maxOpenDurationMs) {
+                throw new Error('Could not open a stable PDP before the product navigation budget expired.');
+            }
+
             const navigationCompleted = await navigateToUrlSafely(page, targetUrl);
             await page.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => {});
 

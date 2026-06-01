@@ -87,7 +87,13 @@ test('@smoke @location @shipping should keep shipping flow available from home t
   } catch {
     const deliverySelectorResolved = await home.completeDeliverySelectionIfPresent('Nuevo León', 'Monterrey', 4000);
     if (deliverySelectorResolved) {
-      await expect(page, 'Listing should remain accessible after resolving delivery selector').toHaveURL(/florerias|nuevo-leon|monterrey/i);
+      const alreadyOnListing = /florerias|nuevo-leon|monterrey/i.test(page.url());
+      if (!alreadyOnListing) {
+        await expect(
+          page,
+          'Listing should remain accessible after resolving delivery selector'
+        ).toHaveURL(/florerias|nuevo-leon|monterrey/i, { timeout: 5000 });
+      }
     }
 
     listingProductName = await openFirstProductDetailsFromListing(page, detailsProduct, page.url()).catch(() => '');

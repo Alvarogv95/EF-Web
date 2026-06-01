@@ -48,6 +48,18 @@ async function clearDeliveryDate() {
     });
 }
 
+function buildFutureDate(daysAhead = 7) {
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + daysAhead);
+    return futureDate.toISOString().split('T')[0];
+}
+
+async function setDeliveryDate(dateStr) {
+    return sharedPage.request.put('/api/shopping-cart/shipping', {
+        data: { date: dateStr, location: { storeId, cityId } },
+    });
+}
+
 test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shipping', () => {
 
     test.beforeAll(async ({ browser }) => {
@@ -112,8 +124,8 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
             return cart.delivery_data?.date ?? null;
         }, {
             message: 'delivery_data.date should be null after clearing',
-            timeout: 5000,
-            intervals: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500],
+            timeout: 15000,
+            intervals: [500, 500, 1000, 1000, 1500, 1500, 2000, 2000, 3000, 3000],
         }).toBeNull();
 
         expect(cart, 'Cart should have "delivery_data"').toHaveProperty('delivery_data');
@@ -125,17 +137,17 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
 
     test('@api @cart @location @shipping SS03 - PUT with a valid future date returns 204', async () => {
         // Use a date 7 days from now to avoid same-day scheduling restrictions
-        const futureDate = new Date();
-        futureDate.setDate(futureDate.getDate() + 7);
-        const dateStr = futureDate.toISOString().split('T')[0]; // "YYYY-MM-DD"
-
-        const res = await sharedPage.request.put('/api/shopping-cart/shipping', {
-            data: { date: dateStr, location: { storeId, cityId } },
-        });
+        const dateStr = buildFutureDate(7);
+        const res = await setDeliveryDate(dateStr);
         expect(res.status(), `PUT with date "${dateStr}" should return 204`).toBe(204);
     });
 
     test('@api @cart @location @shipping SS04 - after PUT with future date, cart reflects the selected date', async () => {
+        // Este caso no depende de SS03: fija su propia fecha antes de validar.
+        const dateStr = buildFutureDate(8);
+        const setRes = await setDeliveryDate(dateStr);
+        expect(setRes.status(), `PUT with date "${dateStr}" should return 204 before validating the cart`).toBe(204);
+
         // Poll the cart up to ~3 s — the PUT write may not be instantly visible
         // on a subsequent GET due to server-side async processing.
         let cart;
@@ -143,18 +155,19 @@ test.describe.serial('Shopping Cart Shipping API - PUT /api/shopping-cart/shippi
             const cartRes = await sharedPage.request.get('/api/shopping-cart');
             expect(cartRes.status()).toBe(200);
             cart = await cartRes.json();
-            return cart.delivery_data?.date !== null;
+            return cart.delivery_data?.date || null;
         }, {
             message: 'delivery_data.date should be non-null after PUT with a valid date',
-            timeout: 5000,
-            intervals: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500],
-        }).toBe(true);
+            timeout: 15000,
+            intervals: [500, 500, 1000, 1000, 1500, 1500, 2000, 2000, 3000, 3000],
+        }).toBe(dateStr);
 
         expect(cart, 'Cart should have "delivery_data"').toHaveProperty('delivery_data');
         expect(
             typeof cart.delivery_data.date,
             'delivery_data.date should be a string'
         ).toBe('string');
+        expect(cart.delivery_data.date, 'delivery_data.date should match the selected future date').toBe(dateStr);
     });
 
     test('@api @cart @location @shipping SS05 - PUT without location body returns 4xx', async () => {

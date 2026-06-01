@@ -188,7 +188,7 @@ async function ensureDeliveryDateSelectedInPdp(page, detailsProduct, { maxAttemp
     );
 }
 
-async function waitForPdpCartUpdateSignal(page, previousBadgeCount) {
+async function waitForPdpCartUpdateSignal(page, previousBadgeCount, { timeout = 15000 } = {}) {
     const overlay = page
         .locator('.v-overlay__content:visible')
         .filter({ has: page.getByTestId('shopping-cart-gotocart').first() })
@@ -204,9 +204,11 @@ async function waitForPdpCartUpdateSignal(page, previousBadgeCount) {
             return currentBadgeCount > previousBadgeCount;
         }, {
             message: 'PDP add-to-cart action was not reflected in overlay or cart badge',
-            timeout: 15000,
+            timeout,
         })
         .toBe(true);
+
+    return true;
 }
 
 async function addProductThroughPdp(page, index) {
@@ -229,20 +231,40 @@ async function addProductThroughPdp(page, index) {
         console.log(`⚠️ Delivery date was not explicitly selected in PDP for product index ${index}; continuing add-to-cart flow.`);
     }
 
-    await detailsProduct.waitForLoaded({ allowShippingGate: true });
-    await detailsProduct.clickAddToCart();
-
     const dateDialog = detailsProduct.getDeliveryDateDialog();
-    if (await dateDialog.isVisible().catch(() => false)) {
-        const deliveryDateResolved = await ensureDeliveryDateSelectedInPdp(page, detailsProduct, { maxAttempts: 2 });
-        if (!deliveryDateResolved) {
-            throw new Error(`PDP add-to-cart reopened the delivery-date dialog and it could not be resolved for product index ${index}.`);
+    let cartUpdated = false;
+
+    for (let attempt = 0; attempt < 3 && !cartUpdated; attempt++) {
+        await detailsProduct.waitForLoaded({ allowShippingGate: true });
+        await detailsProduct.clickAddToCart();
+
+        if (await dateDialog.isVisible().catch(() => false)) {
+            const deliveryDateResolved = await ensureDeliveryDateSelectedInPdp(page, detailsProduct, { maxAttempts: 2 });
+            if (!deliveryDateResolved) {
+                if (attempt === 2) {
+                    throw new Error(`PDP add-to-cart reopened the delivery-date dialog and it could not be resolved for product index ${index}.`);
+                }
+                continue;
+            }
+
+            await detailsProduct.clickAddToCart();
         }
 
-        await detailsProduct.clickAddToCart();
+        // En QA la fecha a veces queda como placeholder en PDP aunque el usuario
+        // haya elegido un dia. Si el click no se refleja, reintentamos seleccionar
+        // fecha y volver a agregar antes de reportar fallo del carrito.
+        cartUpdated = await waitForPdpCartUpdateSignal(page, previousBadgeCount, { timeout: 8000 })
+            .then(() => true)
+            .catch(async () => {
+                await ensureDeliveryDateSelectedInPdp(page, detailsProduct, { maxAttempts: 2 }).catch(() => false);
+                await page.waitForTimeout(500);
+                return false;
+            });
     }
 
-    await waitForPdpCartUpdateSignal(page, previousBadgeCount);
+    if (!cartUpdated) {
+        await waitForPdpCartUpdateSignal(page, previousBadgeCount);
+    }
 
     return {
         source: 'pdp',

@@ -8,6 +8,7 @@ const {
   seedCartWithKnownProduct,
   clearCartProductsByApi,
 } = require('../../helpers/cart-api.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 // Objetivo:
 // Validar métodos de pago alternos positivos sin completar la compra.
@@ -15,6 +16,26 @@ const {
 // 1) El flujo autenticado llega hasta el paso de pago con carrito controlado.
 // 2) PayPal, Mercado Pago y/o SPEI se pueden seleccionar cuando están disponibles.
 // 3) La UI muestra evidencia del método seleccionado y no genera confirmación de pedido.
+
+const CHECKOUT_CART_LOCK_TIMEOUT_MS = 900000;
+
+test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
+
+let authenticatedCartSuiteLock = null;
+
+test.beforeEach(async () => {
+  if (!process.env.EF_USER || !process.env.EF_PASS) return;
+  // Este flujo usa el carrito autenticado del usuario QA; lo serializamos para
+  // que otros specs en paralelo no limpien o cambien el carrito durante checkout.
+  authenticatedCartSuiteLock = await acquireSuiteLock('cart-authenticated-api', {
+    timeoutMs: CHECKOUT_CART_LOCK_TIMEOUT_MS,
+  });
+});
+
+test.afterEach(async () => {
+  await releaseSuiteLock(authenticatedCartSuiteLock);
+  authenticatedCartSuiteLock = null;
+});
 
 function generatePhoneWithMonterreyLada() {
   const remainingDigits = Math.floor(Math.random() * 100_000_000)
@@ -181,7 +202,7 @@ async function assertPaymentCtaVisible(page, checkout) {
 }
 
 test('@regression @checkout @payments checkout should expose selectable positive alternate payment surfaces', async ({ page, context, browserName }) => {
-  test.setTimeout(300000);
+  test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
   test.skip(browserName !== 'chromium', 'La validación de métodos alternos se estabiliza en chromium.');
 
   const email = process.env.EF_USER;

@@ -8,12 +8,33 @@ const {
   seedCartWithKnownProduct,
   clearCartProductsByApi,
 } = require('../../helpers/cart-api.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 // Objetivo:
 // Validar el flujo de checkout entry contract en regression para el modulo de checkout.
 // Validaciones clave:
 // 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
+const CHECKOUT_CART_LOCK_TIMEOUT_MS = 900000;
+
+test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
+
+let authenticatedCartSuiteLock = null;
+
+test.beforeEach(async () => {
+  if (!process.env.EF_USER || !process.env.EF_PASS) return;
+  // La entrada a checkout depende del carrito autenticado; lo protegemos para
+  // que la suite completa no mezcle limpieza/sembrado de otros specs.
+  authenticatedCartSuiteLock = await acquireSuiteLock('cart-authenticated-api', {
+    timeoutMs: CHECKOUT_CART_LOCK_TIMEOUT_MS,
+  });
+});
+
+test.afterEach(async () => {
+  await releaseSuiteLock(authenticatedCartSuiteLock);
+  authenticatedCartSuiteLock = null;
+});
 
 function getNonStaticResponses(responses = []) {
   return responses.filter(
@@ -40,7 +61,7 @@ async function getErrorStateSignals(page) {
 // Resultado valido A: abre checkout y renderiza pasos principales.
 // Resultado valido B: permanece en carrito en estado controlado (CTA visible/habilitado y sin pagina de error).
 test('@regression @checkout should enforce checkout entry contract from cart', async ({ page, context }) => {
-  test.setTimeout(180000);
+  test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
 
   const loginPage = new LoginPage(page);
   const mainCart = new MainCart(page);

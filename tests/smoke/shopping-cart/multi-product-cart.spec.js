@@ -1,14 +1,25 @@
 const { test, expect } = require('@playwright/test');
 const { MainCart } = require('../../../pages/main.cart');
-const { SecondaryCart } = require('../../../pages/components/secondary.cart');
-const { addFirstProductToCart, addSecondProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
+const {
+    clearCartProductsByApi,
+    resolveCartLocation,
+    seedCartWithProducts,
+} = require('../../helpers/cart-api.helper');
 
 // Objetivo:
 // Validar el flujo de multi product cart en smoke para el modulo de shopping-cart.
 // Validaciones clave:
 // 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
+const CART_UI_LOCK_TIMEOUT_MS = 300000;
+// IDs internos del API para SKU 001 y SKU 2464 en Monterrey.
+const MULTI_PRODUCT_IDS = [3, 3094];
+
+let cartUiSuiteLock = null;
+let cartLocation = null;
 
 async function openMainCart(page) {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -26,56 +37,55 @@ async function openMainCart(page) {
     throw new Error(`Could not open shopping cart view after retries. Current URL: ${page.url()}`);
 }
 
+async function seedTwoProductsAndOpenCart(page) {
+    // Sembramos productos conocidos por API para que este spec valide el
+    // contrato del carrito multi-producto sin depender del PDP/selector de fecha.
+    await seedCartWithProducts(page, {
+        ...cartLocation,
+        productIds: MULTI_PRODUCT_IDS,
+    });
+    await openMainCart(page);
+}
+
 test.describe('Multi-product Cart', () => {
-    test.describe.configure({ timeout: 150000, mode: 'serial' });
+    test.describe.configure({ timeout: CART_UI_LOCK_TIMEOUT_MS, mode: 'serial' });
 
     test.beforeEach(async ({ page, browserName }, testInfo) => {
         testInfo.skip(browserName === 'firefox', 'Multi-product cart smoke is currently unstable on firefox (browser/context closes during PDP/cart transitions).');
-        const mainCart = new MainCart(page);
-        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
-        if (/\/shoppingcart/.test(page.url())) {
-            await mainCart.clearCartIfPresent().catch(() => {});
+
+        // Este spec agrega dos productos mediante el flujo visual del catálogo/PDP.
+        // El lock evita competir con otros specs de carrito que resuelven fecha y
+        // abren el carrito secundario al mismo tiempo en suite completa.
+        cartUiSuiteLock = await acquireSuiteLock('shopping-cart-ui-flow', {
+            timeoutMs: CART_UI_LOCK_TIMEOUT_MS,
+        });
+
+        cartLocation = await resolveCartLocation(page, page.context(), { cityPath: catalogPath });
+        await clearCartProductsByApi(page, cartLocation).catch(() => {});
+    });
+
+    test.afterEach(async ({ page }) => {
+        if (cartLocation) {
+            await clearCartProductsByApi(page, cartLocation).catch(() => {});
         }
-        await page.goto(catalogPath, { waitUntil: 'domcontentloaded' }).catch(() => {});
+        await releaseSuiteLock(cartUiSuiteLock);
+        cartUiSuiteLock = null;
+        cartLocation = null;
     });
 
     // Spec 1: Agrega 2 productos distintos desde el catálogo, navega al carrito
     // y valida que ambos aparezcan como filas independientes con nombre, imagen,
     // precio y controles de cantidad visibles.
     test('@smoke @cart @catalog should display two different products in the main cart', async ({ page }) => {
-        test.setTimeout(150000);
+        test.setTimeout(CART_UI_LOCK_TIMEOUT_MS);
         const mainCart = new MainCart(page);
-        const secondaryCart = new SecondaryCart(page);
 
-        await test.step('navigate to catalog', async () => {
-            await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-            await page.waitForLoadState('networkidle').catch(() => {});
-        });
-
-        await test.step('add first product to cart', async () => {
-            await addFirstProductToCart(page);
-            await secondaryCart.waitForSecondaryCart();
-            console.log('   ✅ First product added to cart');
-        });
-
-        await test.step('close secondary cart and add second product', async () => {
-            // Cerrar el secondary cart haciendo clic fuera o presionando Escape
-            await page.keyboard.press('Escape');
-            await secondaryCart.validateSecondaryCartIsNotVisible().catch(async () => {
-                // Si Escape no cerró, navegar de vuelta al catálogo
-                await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-                await page.waitForLoadState('networkidle').catch(() => {});
-            });
-
-            await addSecondProductToCart(page);
-            await secondaryCart.waitForSecondaryCart();
-            console.log('   ✅ Second product added to cart');
+        await test.step('prepare cart with two products by API', async () => {
+            await seedTwoProductsAndOpenCart(page);
+            console.log('   ✅ Cart prepared with two known products');
         });
 
         await test.step('navigate to main cart and validate 2 product rows', async () => {
-            // Navegación determinística a carrito principal para reducir flakes.
-            await openMainCart(page);
-
             const cartItems = page.getByTestId('shopping-cart-item');
             await expect
                 .poll(() => cartItems.count(), {
@@ -134,25 +144,11 @@ test.describe('Multi-product Cart', () => {
     // Spec 2: Agrega 2 productos, valida que la suma de los precios unitarios
     // individuales coincida con el subtotal del resumen de pedido.
     test('@smoke @cart @catalog subtotal should equal sum of individual product prices', async ({ page }) => {
-        test.setTimeout(150000);
+        test.setTimeout(CART_UI_LOCK_TIMEOUT_MS);
         const mainCart = new MainCart(page);
-        const secondaryCart = new SecondaryCart(page);
 
-        await test.step('add two products and navigate to cart', async () => {
-            await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-            await page.waitForLoadState('networkidle').catch(() => {});
-
-            await addFirstProductToCart(page);
-            await secondaryCart.waitForSecondaryCart();
-            await page.keyboard.press('Escape');
-            await secondaryCart.validateSecondaryCartIsNotVisible().catch(async () => {
-                await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-                await page.waitForLoadState('networkidle').catch(() => {});
-            });
-
-            await addSecondProductToCart(page);
-            await secondaryCart.waitForSecondaryCart();
-            await openMainCart(page);
+        await test.step('prepare cart with two products by API', async () => {
+            await seedTwoProductsAndOpenCart(page);
         });
 
         await test.step('sum individual prices and compare with subtotal', async () => {
@@ -202,25 +198,11 @@ test.describe('Multi-product Cart', () => {
     // se actualice correctamente mostrando solo 1 producto con su precio
     // reflejado en el subtotal.
     test('@smoke @cart @catalog removing one product should update cart correctly', async ({ page }) => {
-        test.setTimeout(150000);
+        test.setTimeout(CART_UI_LOCK_TIMEOUT_MS);
         const mainCart = new MainCart(page);
-        const secondaryCart = new SecondaryCart(page);
 
-        await test.step('add two products and navigate to cart', async () => {
-            await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-            await page.waitForLoadState('networkidle').catch(() => {});
-
-            await addFirstProductToCart(page);
-            await secondaryCart.waitForSecondaryCart();
-            await page.keyboard.press('Escape');
-            await secondaryCart.validateSecondaryCartIsNotVisible().catch(async () => {
-                await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-                await page.waitForLoadState('networkidle').catch(() => {});
-            });
-
-            await addSecondProductToCart(page);
-            await secondaryCart.waitForSecondaryCart();
-            await openMainCart(page);
+        await test.step('prepare cart with two products by API', async () => {
+            await seedTwoProductsAndOpenCart(page);
         });
 
         await test.step('verify 2 products then delete one', async () => {

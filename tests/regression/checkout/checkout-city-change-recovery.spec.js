@@ -12,12 +12,33 @@ const {
   seedCartWithKnownProduct,
   clearCartProductsByApi,
 } = require('../../helpers/cart-api.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 // Objetivo:
 // Validar el flujo de checkout city change recovery en regression para el modulo de checkout.
 // Validaciones clave:
 // 1) El escenario principal del spec se ejecuta con las precondiciones esperadas.
 // 2) Las aserciones del flujo confirman el comportamiento funcional esperado.
+
+const CHECKOUT_CART_LOCK_TIMEOUT_MS = 900000;
+
+test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
+
+let authenticatedCartSuiteLock = null;
+
+test.beforeEach(async () => {
+  if (!process.env.EF_USER || !process.env.EF_PASS) return;
+  // Este flujo cambia ciudad y carrito de una cuenta compartida; el lock evita
+  // interferencia cuando la suite completa corre con varios workers.
+  authenticatedCartSuiteLock = await acquireSuiteLock('cart-authenticated-api', {
+    timeoutMs: CHECKOUT_CART_LOCK_TIMEOUT_MS,
+  });
+});
+
+test.afterEach(async () => {
+  await releaseSuiteLock(authenticatedCartSuiteLock);
+  authenticatedCartSuiteLock = null;
+});
 
 function normalizeText(value) {
   return String(value || '')
@@ -283,7 +304,7 @@ async function advanceCheckoutToPayment(page, checkout) {
 // 2) Cambiar ciudad (header o fallback en carrito).
 // 3) Recuperar el flujo y volver a llegar a pago con OXXO seleccionable.
 test('@regression @checkout @location checkout should recover after city change near payment', async ({ page, context, browserName }) => {
-  test.setTimeout(300000);
+  test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
   test.skip(browserName !== 'chromium', 'Checkout city-change recovery is currently stabilized on chromium only.');
 
   const email = process.env.EF_USER;

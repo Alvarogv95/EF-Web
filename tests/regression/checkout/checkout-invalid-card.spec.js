@@ -8,6 +8,7 @@ const {
   seedCartWithKnownProduct,
   clearCartProductsByApi,
 } = require('../../helpers/cart-api.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 // Objetivo:
 // Validar que checkout rechace una tarjeta inválida sin generar una orden real.
@@ -15,6 +16,26 @@ const {
 // 1) El flujo llega hasta el paso "Completa el pago" con sesión iniciada y carrito controlado.
 // 2) Se selecciona "Tarjeta de crédito o débito" y se llenan datos de tarjeta inválidos.
 // 3) Al intentar continuar, el usuario permanece en checkout y ve un error/bloqueo de validación.
+
+const CHECKOUT_CART_LOCK_TIMEOUT_MS = 900000;
+
+test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
+
+let authenticatedCartSuiteLock = null;
+
+test.beforeEach(async () => {
+  if (!process.env.EF_USER || !process.env.EF_PASS) return;
+  // El intento de pago invalido usa el carrito de la cuenta QA; el lock evita
+  // que otro spec borre el producto mientras se avanza hasta pago.
+  authenticatedCartSuiteLock = await acquireSuiteLock('cart-authenticated-api', {
+    timeoutMs: CHECKOUT_CART_LOCK_TIMEOUT_MS,
+  });
+});
+
+test.afterEach(async () => {
+  await releaseSuiteLock(authenticatedCartSuiteLock);
+  authenticatedCartSuiteLock = null;
+});
 
 function generatePhoneWithMonterreyLada() {
   const remainingDigits = Math.floor(Math.random() * 100_000_000)
@@ -325,7 +346,7 @@ async function hasInvalidCardFeedback(page) {
 }
 
 test('@regression @checkout @payments @card checkout should reject invalid credit card', async ({ page, context, browserName }) => {
-  test.setTimeout(300000);
+  test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
   test.skip(browserName !== 'chromium', 'El flujo de tarjeta inválida se estabiliza en chromium.');
 
   const email = process.env.EF_USER;

@@ -1,9 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const { LoginPage } = require('../../../pages/login.page');
-const { MainCart } = require('../../../pages/main.cart');
-const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
-const { catalogPath } = require('../../../helpers/routes.helper');
 const { getJsonWithRetry } = require('../../helpers/api-resilience.helper');
+const {
+    clearCartProductsByApi,
+    resolveCartLocation,
+    seedCartWithKnownProduct,
+} = require('../../helpers/cart-api.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 // Objetivo:
 // Validar el contrato general del endpoint principal de shopping cart.
@@ -25,16 +28,31 @@ async function getCartJson(requestOrPage) {
     return body;
 }
 
-async function loginAndClearCart(page) {
+async function prepareAuthenticatedCart(page) {
+    const suiteLock = await acquireSuiteLock('cart-authenticated-api');
     const loginPage = new LoginPage(page);
-    const mainCart = new MainCart(page);
 
-    await loginPage.login(process.env.EF_USER, process.env.EF_PASS);
-    await expect(page.getByTestId('user-menu-activator')).toContainText(/hola/i, { timeout: 15000 });
+    try {
+        await loginPage.login(process.env.EF_USER, process.env.EF_PASS);
+        await expect(page.getByTestId('user-menu-activator')).toContainText(/hola/i, { timeout: 15000 });
 
-    await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('domcontentloaded', { timeout: 6000 }).catch(() => {});
-    await mainCart.clearCartIfPresent();
+        // Sembramos el producto por API para no depender del PDP ni del selector
+        // de fecha cuando este contrato corre dentro de toda la suite.
+        const cartLocation = await resolveCartLocation(page, page.context());
+        const cart = await seedCartWithKnownProduct(page, cartLocation);
+
+        return { cart, cartLocation, suiteLock };
+    } catch (error) {
+        await releaseSuiteLock(suiteLock);
+        throw error;
+    }
+}
+
+async function cleanupAuthenticatedCart(page, cartLocation, suiteLock) {
+    if (cartLocation) {
+        await clearCartProductsByApi(page, cartLocation).catch(() => {});
+    }
+    await releaseSuiteLock(suiteLock);
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -118,65 +136,51 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         const password = process.env.EF_PASS;
         test.skip(!email || !password, 'EF_USER and EF_PASS are required for authenticated cart tests');
 
-        await loginAndClearCart(page);
-
-        // Add a product via UI so the cart is populated.
-        // We do NOT wait for the secondary cart overlay here — the overlay is a UI
-        // concern and may already be gone by the time we check it.  Instead we poll
-        // the API directly until the cart reflects at least one product.
-        await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-        await addFirstProductToCart(page);
-
-        // Poll until the API cart reflects the added product (max ~5 s)
+        const { cartLocation, suiteLock } = await prepareAuthenticatedCart(page);
         let body;
-        await expect.poll(async () => {
-            const { response, body: cartBody } = await getJsonWithRetry(page.request, CART_ENDPOINT, {
-                attempts: 2,
-                retryDelayMs: 500,
-            });
-            if (response.status() !== 200) return false;
-            body = cartBody;
-            return body.products?.count > 0;
-        }, {
-            message: 'Cart should have at least 1 product after add-to-cart',
-            timeout: 15000,
-            intervals: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500],
-        }).toBe(true);
+        try {
+            await expect.poll(async () => {
+                body = await getCartJson(page.request);
+                return body.products?.count > 0;
+            }, {
+                message: 'Cart should have at least 1 product after API seed',
+                timeout: 15000,
+                intervals: [500, 500, 1000, 1000, 1500, 1500, 2000, 2000, 3000],
+            }).toBe(true);
 
-        expect(body.products.count, 'Cart should have at least 1 product').toBeGreaterThanOrEqual(1);
-        expect(body.products.items.length, 'products.items should not be empty').toBeGreaterThan(0);
-        expect(body.subtotal, 'Cart subtotal should be > 0 with a product').toBeGreaterThan(0);
-        expect(body.total, 'Cart total should be > 0 with a product').toBeGreaterThan(0);
+            expect(body.products.count, 'Cart should have at least 1 product').toBeGreaterThanOrEqual(1);
+            expect(body.products.items.length, 'products.items should not be empty').toBeGreaterThan(0);
+            expect(body.subtotal, 'Cart subtotal should be > 0 with a product').toBeGreaterThan(0);
+            expect(body.total, 'Cart total should be > 0 with a product').toBeGreaterThan(0);
 
-        // Validate first product item structure
-        const item = body.products.items[0];
-        expect(item, 'Product item should have "id"').toHaveProperty('id');
-        expect(item, 'Product item should have "name"').toHaveProperty('name');
-        expect(item, 'Product item should have "price"').toHaveProperty('price');
-        expect(item, 'Product item should have "quantity"').toHaveProperty('quantity');
-        expect(item, 'Product item should have "subtotal"').toHaveProperty('subtotal');
-        expect(item, 'Product item should have "currency"').toHaveProperty('currency');
-        expect(item, 'Product item should have "pictures"').toHaveProperty('pictures');
+            // Validate first product item structure
+            const item = body.products.items[0];
+            expect(item, 'Product item should have "id"').toHaveProperty('id');
+            expect(item, 'Product item should have "name"').toHaveProperty('name');
+            expect(item, 'Product item should have "price"').toHaveProperty('price');
+            expect(item, 'Product item should have "quantity"').toHaveProperty('quantity');
+            expect(item, 'Product item should have "subtotal"').toHaveProperty('subtotal');
+            expect(item, 'Product item should have "currency"').toHaveProperty('currency');
+            expect(item, 'Product item should have "pictures"').toHaveProperty('pictures');
 
-        expect(typeof item.name, 'Product item.name should be a string').toBe('string');
-        expect(item.name.length, 'Product item.name should not be empty').toBeGreaterThan(0);
-        expect(typeof item.price, 'Product item.price should be a number').toBe('number');
-        expect(item.price, 'Product item.price should be > 0').toBeGreaterThan(0);
-        expect(typeof item.quantity, 'Product item.quantity should be a number').toBe('number');
-        expect(item.quantity, 'Product item.quantity should be >= 1').toBeGreaterThanOrEqual(1);
+            expect(typeof item.name, 'Product item.name should be a string').toBe('string');
+            expect(item.name.length, 'Product item.name should not be empty').toBeGreaterThan(0);
+            expect(typeof item.price, 'Product item.price should be a number').toBe('number');
+            expect(item.price, 'Product item.price should be > 0').toBeGreaterThan(0);
+            expect(typeof item.quantity, 'Product item.quantity should be a number').toBe('number');
+            expect(item.quantity, 'Product item.quantity should be >= 1').toBeGreaterThanOrEqual(1);
 
-        // pictures sub-object
-        expect(item.pictures, 'Product item.pictures should have "count"').toHaveProperty('count');
-        expect(item.pictures, 'Product item.pictures should have "items"').toHaveProperty('items');
-        expect(item.pictures.count, 'Product item.pictures.count should be >= 1').toBeGreaterThanOrEqual(1);
-        expect(item.pictures.items[0], 'First picture should have nested image').toHaveProperty('image.content');
+            // pictures sub-object
+            expect(item.pictures, 'Product item.pictures should have "count"').toHaveProperty('count');
+            expect(item.pictures, 'Product item.pictures should have "items"').toHaveProperty('items');
+            expect(item.pictures.count, 'Product item.pictures.count should be >= 1').toBeGreaterThanOrEqual(1);
+            expect(item.pictures.items[0], 'First picture should have nested image').toHaveProperty('image.content');
 
-        console.log(`   ✅ Product in cart: "${item.name}" @ $${item.price} x${item.quantity}`);
-        console.log(`   ✅ Cart totals: subtotal=${body.subtotal}, discount=${body.discount}, total=${body.total}`);
-
-        // Cleanup
-        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-        await new MainCart(page).clearCartIfPresent();
+            console.log(`   ✅ Product in cart: "${item.name}" @ $${item.price} x${item.quantity}`);
+            console.log(`   ✅ Cart totals: subtotal=${body.subtotal}, discount=${body.discount}, total=${body.total}`);
+        } finally {
+            await cleanupAuthenticatedCart(page, cartLocation, suiteLock);
+        }
     });
 
     test('@api @cart SC07 - authenticated cart total conchrsistency with a product', async ({ page, browserName }) => {
@@ -187,49 +191,39 @@ test.describe('Shopping Cart API - /api/shopping-cart', () => {
         const password = process.env.EF_PASS;
         test.skip(!email || !password, 'EF_USER and EF_PASS are required for authenticated cart tests');
 
-        await loginAndClearCart(page);
-
-        await page.goto(catalogPath, { waitUntil: 'domcontentloaded' });
-        await addFirstProductToCart(page);
-
-        // Poll the API until the cart reflects the added product
+        const { cartLocation, suiteLock } = await prepareAuthenticatedCart(page);
         let body;
-        await expect.poll(async () => {
-            const { response, body: cartBody } = await getJsonWithRetry(page.request, CART_ENDPOINT, {
-                attempts: 2,
-                retryDelayMs: 500,
-            });
-            if (response.status() !== 200) return false;
-            body = cartBody;
-            return body.products?.count > 0;
-        }, {
-            message: 'Cart should have at least 1 product after add-to-cart',
-            timeout: 15000,
-            intervals: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500],
-        }).toBe(true);
+        try {
+            await expect.poll(async () => {
+                body = await getCartJson(page.request);
+                return body.products?.count > 0;
+            }, {
+                message: 'Cart should have at least 1 product after API seed',
+                timeout: 15000,
+                intervals: [500, 500, 1000, 1000, 1500, 1500, 2000, 2000, 3000],
+            }).toBe(true);
 
-        // In QA the API may include extra computed fees in total that are not explicitly
-        // surfaced as discount/shipping fields in this payload. Keep a minimum arithmetic
-        // contract without forcing strict equality to avoid false negatives.
-        const minimumExpectedTotal = body.subtotal - body.discount;
-        expect(
-            body.total,
-            `total (${body.total}) should be >= subtotal (${body.subtotal}) - discount (${body.discount})`
-        ).toBeGreaterThanOrEqual(minimumExpectedTotal);
+            // In QA the API may include extra computed fees in total that are not explicitly
+            // surfaced as discount/shipping fields in this payload. Keep a minimum arithmetic
+            // contract without forcing strict equality to avoid false negatives.
+            const minimumExpectedTotal = body.subtotal - body.discount;
+            expect(
+                body.total,
+                `total (${body.total}) should be >= subtotal (${body.subtotal}) - discount (${body.discount})`
+            ).toBeGreaterThanOrEqual(minimumExpectedTotal);
 
-        // subtotal should equal sum of (price * quantity) across items
-        const expectedSubtotal = body.products.items.reduce(
-            (sum, item) => sum + item.price * item.quantity,
-            0
-        );
-        expect(
-            body.subtotal,
-            `subtotal (${body.subtotal}) should equal sum of item prices × quantities (${expectedSubtotal})`
-        ).toBe(expectedSubtotal);
-
-        // Cleanup
-        await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' });
-        await new MainCart(page).clearCartIfPresent();
+            // subtotal should equal sum of (price * quantity) across items
+            const expectedSubtotal = body.products.items.reduce(
+                (sum, item) => sum + item.price * item.quantity,
+                0
+            );
+            expect(
+                body.subtotal,
+                `subtotal (${body.subtotal}) should equal sum of item prices × quantities (${expectedSubtotal})`
+            ).toBe(expectedSubtotal);
+        } finally {
+            await cleanupAuthenticatedCart(page, cartLocation, suiteLock);
+        }
     });
 
 });

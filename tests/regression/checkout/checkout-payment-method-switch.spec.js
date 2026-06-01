@@ -1,11 +1,14 @@
 const { test, expect } = require('@playwright/test');
-const { HomePage } = require('../../../pages/home.page');
 const { LoginPage } = require('../../../pages/login.page');
-const { SecondaryCart } = require('../../../pages/components/secondary.cart');
 const { MainCart } = require('../../../pages/main.cart');
 const { Checkout } = require('../../../pages/checkout');
-const { addFirstProductToCart } = require('../../../helpers/catalog.helpers');
 const { catalogPath } = require('../../../helpers/routes.helper');
+const {
+  resolveCartLocation,
+  seedCartWithKnownProduct,
+  clearCartProductsByApi,
+} = require('../../helpers/cart-api.helper');
+const { acquireSuiteLock, releaseSuiteLock } = require('../../helpers/suite-lock.helper');
 
 // Objetivo:
 // Validar que el usuario pueda cambiar el metodo de pago dentro de checkout sin crear pedido.
@@ -13,6 +16,26 @@ const { catalogPath } = require('../../../helpers/routes.helper');
 // 1) El flujo llega hasta "Completa el pago" con carrito controlado.
 // 2) Se selecciona OXXO y se confirma que queda activo.
 // 3) Se cambia a otro metodo disponible y se valida que la UI refleje el nuevo metodo.
+
+const CHECKOUT_CART_LOCK_TIMEOUT_MS = 900000;
+
+test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
+
+let authenticatedCartSuiteLock = null;
+
+test.beforeEach(async () => {
+  if (!process.env.EF_USER || !process.env.EF_PASS) return;
+  // Este spec cambia estado de pago sobre el carrito autenticado; lo aislamos
+  // para que otros specs de carrito/checkout no lo modifiquen en paralelo.
+  authenticatedCartSuiteLock = await acquireSuiteLock('cart-authenticated-api', {
+    timeoutMs: CHECKOUT_CART_LOCK_TIMEOUT_MS,
+  });
+});
+
+test.afterEach(async () => {
+  await releaseSuiteLock(authenticatedCartSuiteLock);
+  authenticatedCartSuiteLock = null;
+});
 
 function generatePhoneWithMonterreyLada() {
   const remainingDigits = Math.floor(Math.random() * 100_000_000)
@@ -69,33 +92,22 @@ async function resolvePhoneInput(page, checkout) {
   return checkout.phoneInput;
 }
 
-async function ensureCartWithOneProduct(page, home, secondaryCart, mainCart) {
-  await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
-  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-  await mainCart.clearCartIfPresent().catch(() => {});
-
-  await page.goto(catalogPath, { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-  await home.dismissAppBannerIfPresent();
-  await home.dismissNotificationsIfPresent();
-
-  await addFirstProductToCart(page);
-  await secondaryCart.waitForSecondaryCart();
-  await secondaryCart.validateGoToCartButton();
-  await secondaryCart.goToCart();
-
+async function ensureCartWithOneProduct(page, context, mainCart) {
+  // Preparamos el carrito por API para que la validación se enfoque en el
+  // cambio de método de pago y no en PDP/disponibilidad visual de catálogo.
+  const cartLocation = await resolveCartLocation(page, context, { cityPath: catalogPath });
+  await seedCartWithKnownProduct(page, cartLocation);
+  await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded', timeout: 20000 });
   await expect(page).toHaveURL(/shoppingcart/, { timeout: 15000 });
   await mainCart.validateBasicCartInfo();
   await mainCart.validateButtonProceedToCheckout();
+  return cartLocation;
 }
 
 async function advanceCheckoutToPayment(page, checkout) {
   const phoneInput = await resolvePhoneInput(page, checkout);
   if (await phoneInput.isVisible().catch(() => false)) {
-    const currentDigits = String((await phoneInput.inputValue().catch(() => '') || '')).replace(/\D/g, '');
-    if (currentDigits.length < 10) {
-      await replaceInputValue(phoneInput, generatePhoneWithMonterreyLada());
-    }
+    await replaceInputValue(phoneInput, generatePhoneWithMonterreyLada());
     await clickSafe(await getVisibleNextButton(page));
   }
 
@@ -121,7 +133,11 @@ async function advanceCheckoutToPayment(page, checkout) {
   const scheduleFound = await checkout.openScheduleStep();
   if (!scheduleFound) return false;
 
-  await checkout.selectScheduleAndContinue();
+  const scheduleSelected = await checkout.selectScheduleAndContinue()
+    .then(() => true)
+    .catch(() => false);
+  if (!scheduleSelected) return false;
+
   await checkout.fillDedicationAndContinue('Prueba cambio de metodo de pago', 'QA Pago');
 
   await expect
@@ -190,8 +206,8 @@ async function findAlternatePaymentMethod(page, checkout) {
   return null;
 }
 
-test('@regression @checkout @payments checkout should allow switching payment method before purchase', async ({ page, browserName }) => {
-  test.setTimeout(300000);
+test('@regression @checkout @payments checkout should allow switching payment method before purchase', async ({ page, context, browserName }) => {
+  test.setTimeout(CHECKOUT_CART_LOCK_TIMEOUT_MS);
   test.skip(browserName !== 'chromium', 'El cambio de metodo de pago se estabiliza en chromium.');
 
   const email = process.env.EF_USER;
@@ -199,22 +215,27 @@ test('@regression @checkout @payments checkout should allow switching payment me
   test.skip(!email || !password, 'EF_USER y EF_PASS son requeridos para validar cambio de metodo de pago.');
 
   const loginPage = new LoginPage(page);
-  const home = new HomePage(page);
-  const secondaryCart = new SecondaryCart(page);
   const mainCart = new MainCart(page);
   const checkout = new Checkout(page);
   let alternatePaymentMethod = null;
+  let cartLocation = null;
 
   await test.step('iniciar sesión y preparar carrito con un producto', async () => {
     await loginPage.login(email, password);
     await expect(page.getByTestId('user-menu-activator')).toContainText(/hola/i, { timeout: 15000 });
-    await ensureCartWithOneProduct(page, home, secondaryCart, mainCart);
+    cartLocation = await ensureCartWithOneProduct(page, context, mainCart);
   });
 
   await test.step('entrar a checkout y avanzar hasta pago', async () => {
-    const entrySignals = await mainCart.collectCheckoutEntrySignals({ resolveDateDialog: true });
-    if (!entrySignals.navigatedToCheckout) {
-      test.skip(true, `Checkout no abrió en este ambiente. URL actual: ${entrySignals.currentUrl}`);
+    // Entramos directo a checkout para no depender del dialogo de fecha del carrito.
+    await page.goto('/checkout', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+
+    const checkoutOpened = await checkout.titleCheckout.isVisible().catch(() => false)
+      || await checkout.phoneInput.isVisible().catch(() => false)
+      || await checkout.isPaymentStepActive();
+    if (!checkoutOpened) {
+      test.skip(true, `Checkout no abrió en este ambiente. URL actual: ${page.url()}`);
     }
 
     const reachedPayment = await advanceCheckoutToPayment(page, checkout);
@@ -255,7 +276,7 @@ test('@regression @checkout @payments checkout should allow switching payment me
   });
 
   await test.step('limpiar carrito como mejor esfuerzo', async () => {
-    await page.goto('/shoppingcart', { waitUntil: 'domcontentloaded' }).catch(() => {});
-    await mainCart.clearCartIfPresent().catch(() => {});
+    if (!cartLocation) return;
+    await clearCartProductsByApi(page, cartLocation).catch(() => {});
   });
 });
